@@ -12,6 +12,13 @@ releases publicados).
 
 Caminos de instalacion:
 
+- Camino Cage/Rock Band 3 recompilado (`install-cage-rb3-recomp.sh`,
+  `lib/rb3_recomp.sh`): deja el kiosko listo para recibir por SMB o SSH Rock Band 3
+  (Xbox 360) recompilado con ReXGlue en otra PC. El comando `rb3-recomp` valida la
+  copia con `SHA256SUMS`, la activa conservando la version anterior y arma Vanilla y
+  Deluxe con enlaces duros. Incluye share Samba `RB3-Recomp` con password, pantalla
+  de espera con lo que falta, menu de mantenimiento y fondo de arranque opcional
+  sacado de tu copia del juego (`assets/rb3recomp_1080p.png`, sin versionar).
 - Camino Cage/RPCS3 (`install-cage-rpcs3.sh`, `lib/rpcs3.sh`): Arch Linux + Cage
   + RPCS3 (AppImage extraido a `/opt/RPCS3`, sin FUSE) con arranque directo de
   Rock Band 3. La primera vez abre la GUI de RPCS3 para instalar firmware, juego

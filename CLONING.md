@@ -3,7 +3,8 @@
 Si ya tienes una instalacion lista y quieres replicarla a otro disco, puedes
 clonar el disco completo desde el live ISO de Arch Linux.
 
-Esto aplica a los cuatro caminos (Cage/YARG, Cage/Clone Hero, Cage/RPCS3 y
+Esto aplica a los cinco caminos (Cage/YARG, Cage/Clone Hero, Cage/RPCS3,
+Cage/Rock Band 3 recompilado y
 Cage/foot): comparten el mismo esquema de particiones. Es especialmente util
 con RPCS3, cuyo juego y cache de shaders ocupan mucho de `/home`.
 
