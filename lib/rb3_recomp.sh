@@ -97,6 +97,8 @@ read -r -d '' RB3_RECOMP_TOOL_TEMPLATE <<'TEMPLATE' || true
 #   revertir            vuelve a la version anterior
 #   preparar <version>  arma la carpeta del juego (vanilla o deluxe)
 #   version [version]   muestra o cambia la version que se abre al arrancar
+#   resolucion [valor]  muestra o cambia la resolucion: 720p, 1440p o 4k
+#   suavizado [valor]   muestra o cambia el suavizado de bordes: ninguno, fxaa o fxaa-alto
 #   jugar <version>     abre el juego
 #   listo <version>     termina con 0 si esa version se puede jugar
 #   esperar             pantalla que muestra lo que falta hasta que se pueda jugar
@@ -324,6 +326,42 @@ version_elegida() {
     esac
 }
 
+# --- Video -------------------------------------------------------------------
+
+# Imprime las opciones de ReXGlue para un ajuste y su valor; falla si no existe.
+opciones_de_video() {
+    case "$1:$2" in
+        # El juego se dibuja a 720p por un numero entero: no hay 1080p exacto.
+        resolucion:720p) printf '%s\n' --gpu.resolution_scale_x=1 --gpu.resolution_scale_y=1 ;;
+        resolucion:1440p) printf '%s\n' --gpu.resolution_scale_x=2 --gpu.resolution_scale_y=2 ;;
+        resolucion:4k) printf '%s\n' --gpu.resolution_scale_x=3 --gpu.resolution_scale_y=3 ;;
+        suavizado:ninguno) echo --gpu.xenos.swap_post_effect=none ;;
+        suavizado:fxaa) echo --gpu.xenos.swap_post_effect=fxaa ;;
+        suavizado:fxaa-alto) echo --gpu.xenos.swap_post_effect=fxaa_extreme ;;
+        *) return 1 ;;
+    esac
+}
+
+# Valor elegido de un ajuste. Vacio si no se eligio: entonces decide rb3.toml.
+video_elegido() {
+    local valor
+    valor="$(cat "$DATOS/$1" 2>/dev/null || true)"
+    if opciones_de_video "$1" "$valor" >/dev/null; then echo "$valor"; fi
+}
+
+ajustar_video() {
+    local ajuste="$1" valor
+    if [[ $# -gt 1 ]]; then
+        if ! opciones_de_video "$ajuste" "$2" >/dev/null; then
+            aviso "valor invalido para $ajuste: '$2'"
+            return 2
+        fi
+        echo "$2" > "$DATOS/$ajuste"
+    fi
+    valor="$(video_elegido "$ajuste")"
+    echo "${valor:-sin elegir (segun rb3.toml)}"
+}
+
 estado() {
     local version falta
 
@@ -334,6 +372,8 @@ estado() {
     fi
     if [[ -d "$ANTERIOR" ]]; then echo "Version anterior:  disponible"; else echo "Version anterior:  no hay"; fi
     echo "Al arrancar abre:  $(version_elegida)"
+    echo "Resolucion:        $(ajustar_video resolucion)"
+    echo "Suavizado:         $(ajustar_video suavizado)"
 
     for version in vanilla deluxe; do
         falta="$(faltantes "$version")"
@@ -386,7 +426,7 @@ esperar() {
 }
 
 jugar() {
-    local version="$1" falta user titulo
+    local version="$1" falta user titulo ajuste valor
     local -a args
     validar_version "$version" || return
 
@@ -417,6 +457,12 @@ jugar() {
         "--ui.title=$titulo"
         "--ui.fullscreen=true"
     )
+    for ajuste in resolucion suavizado; do
+        valor="$(video_elegido "$ajuste")"
+        if [[ -n "$valor" ]]; then
+            mapfile -t -O "${#args[@]}" args < <(opciones_de_video "$ajuste" "$valor")
+        fi
+    done
     if [[ "$version" == "deluxe" ]]; then
         # Deluxe escribe sus ajustes (dx_*.dta) en la carpeta del juego: van a una
         # carpeta aparte y los archivos del juego quedan encima, en solo lectura.
@@ -465,8 +511,9 @@ case "$orden" in
         fi
         version_elegida
         ;;
+    resolucion|suavizado) ajustar_video "$orden" "$@" ;;
     *)
-        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | listo <version> | jugar <version> | esperar" >&2
+        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | resolucion [720p|1440p|4k] | suavizado [ninguno|fxaa|fxaa-alto] | listo <version> | jugar <version> | esperar" >&2
         exit 2
         ;;
 esac
@@ -484,7 +531,42 @@ fi
 exec /usr/local/bin/rb3-recomp activar --forzar
 TEMPLATE
 
+# Submenus de video del menu de mantenimiento.
+read -r -d '' RB3_RECOMP_MENU_VIDEO <<'TEMPLATE' || true
+# Uso: elegir_video <ajuste> <titulo> <nota> <valor> <etiqueta> [<valor> <etiqueta>...]
+elegir_video() {
+    local ajuste="$1" titulo="$2" nota="$3" eleccion i
+    local -a valores=() etiquetas=()
+    shift 3
+    while [[ $# -gt 0 ]]; do
+        valores+=("$1")
+        etiquetas+=("$2")
+        shift 2
+    done
+
+    clear
+    echo "$titulo"
+    echo "Ahora: $(/usr/local/bin/rb3-recomp "$ajuste")"
+    echo ""
+    for i in "${!valores[@]}"; do echo "$((i + 1))) ${etiquetas[$i]}"; done
+    echo ""
+    echo "$nota"
+    echo ""
+    read -r -p "Seleccione una opcion (Enter para no cambiar): " eleccion
+    [[ -n "$eleccion" ]] || return 0
+
+    if [[ "$eleccion" =~ ^[1-9]$ ]] && (( eleccion <= ${#valores[@]} )); then
+        echo "Elegido: $(/usr/local/bin/rb3-recomp "$ajuste" "${valores[$((eleccion - 1))]}")"
+        echo "Se aplica al volver al juego, en Vanilla y en Deluxe."
+    else
+        echo "Opcion invalida; no se cambio nada."
+    fi
+    pause_menu
+}
+TEMPLATE
+
 RB3_RECOMP_MENU_TEMPLATE="$(kiosk_menu_script "Rock Band 3" "Volver al juego" "Activar la version copiada en nuevo/" /usr/local/bin/update-rb3-recomp \
+    --setup "$RB3_RECOMP_MENU_VIDEO" \
     --ip-extra '    echo "Carpeta por red: \\$(show_hostname)\RB3-Recomp"' \
     --extra-label "Jugar Rock Band 3 (Vanilla)" \
     --extra-code '            /usr/local/bin/rb3-recomp version vanilla >/dev/null
@@ -492,6 +574,14 @@ RB3_RECOMP_MENU_TEMPLATE="$(kiosk_menu_script "Rock Band 3" "Volver al juego" "A
     --extra-label "Jugar Rock Band 3 Deluxe" \
     --extra-code '            /usr/local/bin/rb3-recomp version deluxe >/dev/null
             exit 0' \
+    --extra-label "Cambiar resolucion" \
+    --extra-code '            elegir_video resolucion "Resolucion del juego" \
+                "Mas resolucion pide mas tarjeta de video. Si el juego va lento, regresa a 720p." \
+                720p "720p (original)" 1440p "1440p" 4k "4K (muy exigente)"' \
+    --extra-label "Cambiar suavizado de bordes" \
+    --extra-code '            elegir_video suavizado "Suavizado de bordes" \
+                "FXAA suaviza los bordes; el alto lo hace con mas calidad." \
+                ninguno "Ninguno" fxaa "FXAA" fxaa-alto "FXAA alto"' \
     --extra-label "Ver que esta listo y que falta" \
     --extra-code '            clear
             /usr/local/bin/rb3-recomp estado || true
