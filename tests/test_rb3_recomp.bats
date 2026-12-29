@@ -162,8 +162,11 @@ poner_juego() {
     "$T" activar
     poner_programa v2
     "$T" activar
-    cp "$(readlink -f "$(command -v sleep)")" "$W/datos/app/rb3"
-    "$W/datos/app/rb3" 30 3>&- &
+    # Una copia de bash y no de sleep: en Ubuntu 26.04 las coreutils son un solo
+    # programa que se niega a abrir con otro nombre.
+    cp "$(readlink -f "$BASH")" "$W/datos/app/rb3"
+    mkfifo "$W/espera"
+    "$W/datos/app/rb3" -c 'read -r -t 30 <> "$1"' rb3 "$W/espera" 3>&- &
     local pid=$!
     poner_programa v3
     run "$T" activar
