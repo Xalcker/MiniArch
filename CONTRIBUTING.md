@@ -1,12 +1,14 @@
 # Guia De Contribucion
 
-Gracias por contribuir a MiniArch. El repositorio mantiene cuatro caminos de
+Gracias por contribuir a MiniArch. El repositorio mantiene cinco caminos de
 instalacion basados en Cage:
 
 - Cage/YARG: `install-cage-yarg.sh`, `lib/cage.sh`, `lib/yarg.sh`.
 - Cage/Clone Hero: `install-cage-clonehero.sh`, `lib/cage.sh`,
   `lib/clonehero.sh`.
 - Cage/RPCS3: `install-cage-rpcs3.sh`, `lib/cage.sh`, `lib/rpcs3.sh`.
+- Cage/Rock Band 3 recompilado: `install-cage-rb3-recomp.sh`, `lib/cage.sh`,
+  `lib/rb3_recomp.sh`.
 - Cage/foot: `install-cage-kiosk.sh`.
 
 Cuando cambies modulos compartidos en `lib/`, revisa todos los caminos.
@@ -55,6 +57,8 @@ Mantener responsabilidades claras:
 - `clonehero.sh`: descarga/configuracion de Clone Hero, Samba, updater y CSV.
 - `rpcs3.sh`: descarga/configuracion de RPCS3, firmware, Samba, wrapper y
   updater.
+- `rb3_recomp.sh`: carpeta compartida, comando `rb3-recomp`, menu y wrapper de Rock
+  Band 3 recompilado. No agregues archivos del juego, su arte ni codigo generado.
 - `customization.sh`: limpieza visual, cursor y assets.
 - `finalization.sh`: red, SSH opcional y desmontaje.
 
@@ -81,6 +85,7 @@ bash -n install-cage-kiosk.sh
 bash -n install-cage-yarg.sh
 bash -n install-cage-clonehero.sh
 bash -n install-cage-rpcs3.sh
+bash -n install-cage-rb3-recomp.sh
 for file in lib/*.sh; do bash -n "$file"; done
 bash -n scripts/clone-miniarch.sh scripts/expand-home.sh
 ```
@@ -99,7 +104,7 @@ Incluye:
 - Que cambio.
 - Por que.
 - Que camino afecta: Cage/YARG, Cage/Clone Hero, Cage/RPCS3, Cage/foot o varios
-  (si tocas `lib/`, revisa los cuatro).
+  (si tocas `lib/`, revisa los cinco).
 - Pruebas ejecutadas.
 - Riesgos conocidos.
 

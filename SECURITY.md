@@ -54,6 +54,9 @@ Para Cage/YARG se recomienda:
 ENABLE_SSH=false
 ```
 
+El camino de Rock Band 3 recompilado habilita SSH por defecto, para poder copiar el
+juego. Define `ENABLE_SSH=false` si solo vas a usar SMB.
+
 Si habilitas SSH:
 
 - Deshabilita root remoto.
@@ -96,6 +99,12 @@ escribibles sin password desde cualquier host que alcance el puerto 445, y
 escriben como el usuario kiosko, que tiene sudo sin password. Samba exige SMB2
 o superior (`server min protocol = SMB2`).
 
+El camino de Rock Band 3 recompilado crea `RB3-Recomp`, que pide usuario y password
+por defecto: el programa que se copia ahi se ejecuta en el kiosko, asi que quien
+pueda escribir en el share controla el equipo. `SHA256SUMS` detecta copias
+incompletas o danadas, no prueba quien las hizo. Evita `SAMBA_GUEST=true` en este
+camino.
+
 No expongas esos shares a redes publicas o no confiables. Para endurecerlos
 define en `.env` antes de instalar:
 
@@ -122,7 +131,8 @@ Ajusta el rango de red a tu LAN real.
 
 ## Cage, DBus Y PipeWire
 
-Los wrappers (`run-yarg.sh`, `run-clonehero.sh` y `run-rpcs3.sh`) crean un DBus
+Los wrappers (`run-yarg.sh`, `run-clonehero.sh`, `run-rpcs3.sh` y
+`run-rb3-recomp.sh`) crean un DBus
 de sesion con `dbus-run-session` si el servicio
 systemd no lo provee. Esto ayuda a que WirePlumber, PipeWire Pulse y apps con
 integraciones de escritorio funcionen en un kiosko minimo.

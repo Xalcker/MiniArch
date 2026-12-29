@@ -13,6 +13,7 @@ assets/
 ├── clonehero_1080p.png
 ├── rpcs3_720p.png           # Plymouth para el camino Cage/RPCS3 (1280x720)
 ├── rpcs3_1080p.png          # Plymouth para el camino Cage/RPCS3 (1920x1080)
+├── rb3recomp_1080p.png      # Opcional, no incluida: fondo de tu copia de Rock Band 3
 ├── plymouth-image_720p.png  # Imagen genérica de respaldo
 ├── plymouth-image_1080p.png
 ├── plymouth-image.png.example   # Nota sobre cómo usar tu propia imagen
@@ -38,6 +39,11 @@ mismo fondo que `yarg_*.png`) y, si no existiera, cae en
 `plymouth-image_1080p.png`. Las dos imagenes `rpcs3_*.png` se generaron a partir
 del fondo `plymouth-image_<resolución>.png` y del logotipo de RPCS3, que es marca
 de ese proyecto y no se distribuye aqui por separado.
+
+El camino de Rock Band 3 recompilado busca `rb3recomp_1080p.png` y, si no existe,
+usa `plymouth-image_1080p.png`. Puedes crear esa imagen con el fondo `nxebg.jpg`
+(1920x1080) que trae el paquete `nxeart` de tu copia del juego, convertido a PNG. Es
+arte del juego: está en `.gitignore` y no se debe versionar.
 
 Si defines `PLYMOUTH_IMAGE_PATH` con una ruta propia, se respeta tal cual.
 `install-cage-kiosk.sh` (foot) no elige por resolución: usa `PLYMOUTH_IMAGE_PATH` y

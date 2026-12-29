@@ -7,7 +7,7 @@ Repositorio oficial: [Xalcker/MiniArch](https://github.com/Xalcker/MiniArch).
 
 ## Caminos De Instalacion
 
-MiniArch mantiene cuatro caminos basados en Cage:
+MiniArch mantiene cinco caminos basados en Cage:
 
 - `install-cage-yarg.sh`: camino recomendado para YARG. Instala Arch Linux,
   Cage, Wayland/XWayland, YARG, audio, Samba y la carpeta de canciones en un
@@ -19,6 +19,9 @@ MiniArch mantiene cuatro caminos basados en Cage:
   PS3) con el emulador RPCS3. Instala Arch Linux, Cage, RPCS3 (AppImage
   extraido a `/opt/RPCS3`), audio, Samba y la carpeta de juegos. Despues de
   configurar el emulador una vez, arranca solo el juego.
+- `install-cage-rb3-recomp.sh`: camino para jugar Rock Band 3 (Xbox 360) recompilado
+  con ReXGlue, sin emulador. Deja el equipo listo para recibir por SMB o SSH el
+  ejecutable compilado en otra PC y los archivos de tu copia del juego.
 - `install-cage-kiosk.sh`: camino minimalista. Instala Arch Linux, Cage y
   `foot` solamente, util como base de kiosko o terminal de mantenimiento.
 
@@ -28,6 +31,7 @@ En corto:
 Recomendado: install-cage-yarg.sh
 Clone Hero:  install-cage-clonehero.sh
 RPCS3:       install-cage-rpcs3.sh (Rock Band 3 via emulador)
+RB3 recomp:  install-cage-rb3-recomp.sh (Rock Band 3 recompilado)
 Minimal:     install-cage-kiosk.sh
 ```
 
@@ -41,7 +45,7 @@ compatibilidad con builds de YARG que lo necesiten.
 compartidos de `lib/` y mueve lo especifico a:
 
 - `lib/kiosk_runtime.sh`: prologo del wrapper, menu de mantenimiento y servicio
-  systemd `cage-kiosk.service` compartidos por los tres kioscos.
+  systemd `cage-kiosk.service` compartidos por los kioscos con juego.
 - `lib/cage.sh`: sistema base Cage, usuario y wrapper
   `/usr/local/bin/run-yarg.sh`.
 - `lib/yarg.sh`: descarga de YARG stable, stable-latest o nightly, settings
@@ -51,6 +55,9 @@ compartidos de `lib/` y mueve lo especifico a:
 - `lib/rpcs3.sh`: descarga y extraccion del AppImage de RPCS3, firmware, carpeta
   de juegos, Samba, updater, menu de mantenimiento y wrapper
   `/usr/local/bin/run-rpcs3.sh` (arranque directo del juego).
+- `lib/rb3_recomp.sh`: carpeta compartida, comando `rb3-recomp` (valida, activa,
+  revierte y abre el juego recompilado), menu y wrapper
+  `/usr/local/bin/run-rb3-recomp.sh`.
 
 `install-cage-kiosk.sh` conserva el particionado, GRUB, Plymouth opcional,
 red y limpieza del instalador, pero arranca directamente `foot` dentro de Cage.
@@ -140,6 +147,18 @@ red y limpieza del instalador, pero arranca directamente `foot` dentro de Cage.
 Requiere un disco de al menos 32 GB (`RPCS3_MIN_DISK_GB`): el juego y la cache
 de shaders no caben en el `/home` de un disco de 16 GB.
 
+### Cage/Rock Band 3 recompilado
+
+`install-cage-rb3-recomp.sh` instala y configura:
+
+- Cage, Wayland/XWayland, Mesa, Vulkan Intel/AMD y NVIDIA opcional.
+- PipeWire, reglas HID, limites de tiempo real, `cpupower` y zram.
+- SSH habilitado por defecto y share Samba `RB3-Recomp` con password.
+- Comando `/usr/local/bin/rb3-recomp`, menu de mantenimiento, wrapper
+  `/usr/local/bin/run-rb3-recomp.sh` y servicio `cage-kiosk.service`.
+
+No instala compiladores ni descarga el juego.
+
 ### Cage/foot
 
 `install-cage-kiosk.sh` instala:
@@ -164,8 +183,9 @@ No incluye, a diferencia de los caminos con juego:
 
 - Arch Linux ISO actual.
 - Maquina fisica o VM con UEFI habilitado.
-- Disco de al menos 32 GB en las tres rutas con juego (`YARG_MIN_DISK_GB`,
-  `CLONEHERO_MIN_DISK_GB` y `RPCS3_MIN_DISK_GB`); `install-cage-kiosk.sh` pide 16 GB.
+- Disco de al menos 32 GB en las rutas con juego (`YARG_MIN_DISK_GB`,
+  `CLONEHERO_MIN_DISK_GB`, `RPCS3_MIN_DISK_GB` y `RB3_RECOMP_MIN_DISK_GB`);
+  `install-cage-kiosk.sh` pide 16 GB.
   Esquema por defecto: ESP 512 MiB, root 8 GiB, swap 2 GiB y `/home` con el
   resto. En un disco de 16 GB `/home` queda de ~5.5 GB, en 32 GB de ~21.5 GB y
   en 128 GB de ~117.5 GB. Ajustable con `ESP_SIZE`, `ROOT_SIZE` y `SWAP_SIZE`.
@@ -336,6 +356,13 @@ Rock Band 3 con RPCS3 (disco de al menos 32 GB):
 ```bash
 chmod +x install-cage-rpcs3.sh
 ./install-cage-rpcs3.sh
+```
+
+Rock Band 3 recompilado (disco de al menos 32 GB):
+
+```bash
+chmod +x install-cage-rb3-recomp.sh
+./install-cage-rb3-recomp.sh
 ```
 
 Cage/foot minimal:
@@ -662,6 +689,54 @@ la reinstala igual. Una instalacion anterior sin esa marca descarga una vez.
 El enlace `/usr/share/rpcs3` -> `/opt/RPCS3/usr/share/rpcs3` (lo crean el instalador y el updater) deja
 que RPCS3 encuentre sus iconos y recursos, que viven dentro del AppImage extraido.
 
+## Uso Despues De Instalar Rock Band 3 Recompilado
+
+El kiosko **no compila ni descarga el juego**. Recibe el ejecutable que compilaste en
+otra PC con [ReXGlue](https://github.com/rexglue/rexglue-sdk) y los archivos de tu
+propia copia de Rock Band 3 para Xbox 360. En el primer arranque la pantalla muestra
+la direccion del kiosko y que falta; al completarse la copia, el juego abre solo.
+
+Copia los archivos a `\\minirb3\RB3-Recomp` (usuario y password del kiosko) o por SSH a
+`/home/kiosk/RB3-Recomp`:
+
+| Carpeta | Contenido |
+|---|---|
+| `nuevo` | `rb3`, sus `.so`, `rb3.toml` y `SHA256SUMS` |
+| `disco` | Todo el disco extraido (`gen/main_xbox*`) |
+| `tu5` | `default.xex` y `gen/patch_xbox*` del Title Update 5 (Vanilla) |
+| `deluxe` | `default.xex` y `gen/patch_xbox*` de Rock Band 3 Deluxe |
+| `dlc` | DLC ya instalado (opcional) |
+
+`disco` se copia una sola vez: Vanilla y Deluxe se arman con enlaces duros, sin
+duplicar los archivos grandes. Basta con `tu5` o `deluxe` para jugar esa version.
+
+`SHA256SUMS` es obligatorio: con el se comprueba que la copia llego completa antes de
+usarla. Se genera en la carpeta donde quedo el ejecutable:
+
+```bash
+sha256sum rb3 rb3.toml *.so* > SHA256SUMS
+```
+
+`nuevo` admite tambien un `xex.sha256` con lineas `<sha256>  vanilla` y
+`<sha256>  deluxe`: los `default.xex` con los que se compilo. Si esta, el kiosko avisa
+cuando los archivos del juego no corresponden al ejecutable.
+
+Para actualizar, reemplaza el contenido de `nuevo`: se activa al volver a abrir el
+juego. La version que habia queda guardada y se recupera desde el menu. Las partidas y
+los registros viven en `~/.local/share/rb3-recomp`, asi que actualizar no los borra.
+
+El menu de mantenimiento permite jugar Vanilla o Deluxe, activar lo copiado, volver a
+la version anterior y ver que falta. Por SSH se hace lo mismo con `rb3-recomp`:
+
+```bash
+rb3-recomp estado
+rb3-recomp activar --forzar
+rb3-recomp revertir
+rb3-recomp version vanilla
+```
+
+Limitacion conocida: la bateria y el teclado MIDI del port solo funcionan en Windows.
+
 ## Uso Despues De Instalar Cage/foot
 
 El camino minimal `install-cage-kiosk.sh` inicia el mismo servicio
@@ -687,7 +762,7 @@ Variables comunes:
   comprimido en RAM (zstd) con tamano de la mitad de la RAM y tope `ZRAM_MAX_MB`
   (`4096` MiB). Va por delante del swap de disco, que baja a prioridad 10 y queda
   como respaldo si zram se llena, y sube `vm.swappiness` a 100 (con `false` queda en
-  10). Aplica a YARG, Clone Hero y RPCS3; el camino Cage/foot no usa zram. En equipos
+  10). Aplica a todos los caminos con juego; Cage/foot no usa zram. En equipos
   de 8 a 16 GB evita los tirones de un swap en disco y el OOM del juego.
 - `KIOSK_USER`: usuario kiosko.
 - `KIOSK_PASSWORD`: password del usuario kiosko.
@@ -707,7 +782,7 @@ Variables comunes:
   de Plymouth. En Cage/YARG y Cage/Clone Hero se calcula desde la resolucion
   elegida.
 - `CURSOR_PATH`: cursor personalizado (por defecto `./assets/cursor/`, que trae
-  `guitar-pick-left.png`). Los caminos YARG, Clone Hero y RPCS3 lo instalan como
+  `guitar-pick-left.png`). Los caminos con juego lo instalan como
   tema `MiniArchPick` (con `xcursorgen`); el camino foot no lo usa.
 - `LOG_FILE`: archivo donde se guarda la salida detallada de la instalacion.
 - `VERBOSE_INSTALL`: si es `true`, muestra en consola la salida completa de
@@ -717,14 +792,15 @@ Variables de Cage/YARG:
 
 - `ROOT_PASSWORD`: password de root. Cage lo exige con valor real.
 - `KIOSK_HOSTNAME`: hostname. Por defecto `minikiosk` (YARG y foot),
-  `miniclonehero` (Clone Hero) o `minirpcs3` (RPCS3).
+  `miniclonehero` (Clone Hero), `minirpcs3` (RPCS3) o `minirb3` (RB3 recompilado).
 - `INSTALL_NVIDIA`: `true`, `false` o vacio para preguntar. Instala `nvidia-open`
   y `nvidia-utils`, que **solo soportan GPU Turing o mas nuevas** (GTX 16xx,
   RTX 20xx en adelante). Ver "NVIDIA y tarjetas anteriores a Turing".
 - `NVIDIA_SKIP_GPU_CHECK`: `true` omite la deteccion de GPU (ver mas abajo).
 - `SAMBA_GUEST`: `true` (por defecto) permite acceso sin password a los shares;
   `false` exige el usuario Samba del kiosko (password elegida en la
-  instalacion).
+  instalacion). En Rock Band 3 recompilado el valor por defecto es `false`, porque
+  lo que se copia al share se ejecuta en el kiosko.
 - `SAMBA_HOSTS_ALLOW`: redes o hosts permitidos en Samba, por ejemplo
   `"192.168.0.0/16 127."`. Vacio no restringe. Aplica a todos los shares y solo
   se escribe en un `smb.conf` nuevo. Samba exige siempre SMB2 o superior.
@@ -941,6 +1017,20 @@ Variables de Cage/RPCS3:
   relanza directo; `never` sale del wrapper.
 - `RPCS3_MIN_DISK_GB`: disco minimo en GB. Por defecto `32`.
 
+Variables de Rock Band 3 recompilado:
+
+- `RB3_RECOMP_DIR`: carpeta compartida (share `RB3-Recomp`). Por defecto
+  `/home/<usuario>/RB3-Recomp`; debe estar dentro de `/home`, por los enlaces duros.
+- `RB3_RECOMP_VERSION`: version que abre la primera vez, `deluxe` (por defecto) o
+  `vanilla`. Despues se recuerda la ultima elegida en el menu.
+- `RB3_RECOMP_EXIT_MENU`: `always`, `restart` o `never`, igual que `RPCS3_EXIT_MENU`.
+- `RB3_RECOMP_EXIT_HOTKEY`: `true` (por defecto) permite cerrar el juego con
+  **Ctrl+Alt+Q**.
+- `RB3_RECOMP_VIDEO_DRIVER`: vacio (lo elige SDL), `wayland` o `x11`.
+- `RB3_RECOMP_AUDIO_OUTPUT`, `RB3_RECOMP_AUDIO_VOLUME` y
+  `RB3_RECOMP_PIPEWIRE_QUANTUM`: igual que las de RPCS3.
+- `RB3_RECOMP_MIN_DISK_GB`: disco minimo en GB. Por defecto `32`.
+
 Nota: `REQUIRE_ROOT_PASSWORD` existe como control interno. Los caminos Cage lo
 activan por defecto.
 
@@ -950,6 +1040,7 @@ activan por defecto.
 MiniArch/
 |-- install-cage-kiosk.sh      # Orquestador Cage/foot minimal
 |-- install-cage-clonehero.sh  # Orquestador Cage/Clone Hero integrado
+|-- install-cage-rb3-recomp.sh # Orquestador Cage/Rock Band 3 recompilado
 |-- install-cage-rpcs3.sh      # Orquestador Cage/RPCS3 (Rock Band 3)
 |-- install-cage-yarg.sh       # Orquestador Cage/YARG integrado
 |-- scripts/
@@ -967,6 +1058,7 @@ MiniArch/
 |   |-- cage.sh                # Cage, usuario y wrapper de YARG
 |   |-- kiosk_runtime.sh       # Prologo, menu y servicio comunes de los kioscos
 |   |-- clonehero.sh           # Clone Hero, Samba, updater y CSV
+|   |-- rb3_recomp.sh          # RB3 recompilado: share, rb3-recomp, menu y wrapper
 |   |-- rpcs3.sh               # RPCS3, firmware, Samba, wrapper y updater
 |   |-- yarg.sh                # YARG, settings, Samba, rendimiento y updater
 |   |-- customization.sh       # Mensajes, cursor, assets y scripts extra
@@ -1001,6 +1093,7 @@ MiniArch/
 |   |-- test_bootloader.bats
 |   |-- test_plymouth.bats
 |   |-- test_rpcs3.bats
+|   |-- test_rb3_recomp.bats
 |   |-- test_repo_hygiene.bats
 |   |-- test_drivers.bats
 |   |-- test_disk_safety.bats
@@ -1046,6 +1139,7 @@ bash -n install-cage-kiosk.sh
 bash -n install-cage-yarg.sh
 bash -n install-cage-clonehero.sh
 bash -n install-cage-rpcs3.sh
+bash -n install-cage-rb3-recomp.sh
 bash -n scripts/clone-miniarch.sh scripts/expand-home.sh
 for file in lib/*.sh; do bash -n "$file"; done
 ```
@@ -1169,6 +1263,22 @@ ls -la /opt/RPCS3 /home/kiosk/Games
 - Si RPCS3 reporta `Failed to set RLIMIT_MEMLOCK size to 2 GiB`, revisa que
   `cage-kiosk.service` tenga `LimitMEMLOCK=infinity` (el instalador lo agrega).
 
+### Rock Band 3 recompilado no abre
+
+```bash
+rb3-recomp estado
+journalctl -u cage-kiosk.service -b | grep -i rb3
+ls -la ~/.local/share/rb3-recomp/logs
+```
+
+- `los archivos no coinciden con SHA256SUMS`: la copia de `nuevo` quedo incompleta;
+  vuelve a copiarla.
+- `faltan bibliotecas del sistema`: el ejecutable usa una biblioteca que el kiosko no
+  tiene; el mensaje dice cual.
+- `Bus error` al abrir: `/dev/shm` no tiene espacio para la memoria de la consola
+  emulada. Revisa `df -h /dev/shm`.
+- Si la ventana no aparece, prueba `RB3_RECOMP_VIDEO_DRIVER=x11` o `wayland`.
+
 ### Necesito ver la salida completa del instalador
 
 Por defecto, MiniArch oculta la salida ruidosa de `pacman`, `pacstrap`,
@@ -1232,8 +1342,9 @@ Reconecta el dispositivo despues de instalar para que udev aplique la regla.
 - Cambia `KIOSK_PASSWORD` y `ROOT_PASSWORD`.
 - El usuario kiosko tiene sudo sin password para mantenimiento.
 - Samba permite guest en `YARG-Songs`, `CloneHero-Songs` y `RPCS3-Games`; no los
-  expongas a redes no confiables.
-- `ENABLE_SSH=false` es el valor recomendado para Cage.
+  expongas a redes no confiables. `RB3-Recomp` pide password.
+- `ENABLE_SSH=false` es el valor recomendado para Cage. Rock Band 3 recompilado lo
+  habilita por defecto para copiar el juego; ponlo en `false` si solo usas SMB.
 
 Consulta [SECURITY.md](SECURITY.md) para mas detalles.
 
