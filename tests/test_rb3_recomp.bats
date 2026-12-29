@@ -275,6 +275,67 @@ poner_juego() {
     [[ "$output" != *"vfs_overlay"* ]]
 }
 
+@test "resolucion y suavizado se guardan y llegan al juego en las dos versiones" {
+    local v
+    poner_juego
+    poner_programa v1
+    "$T" activar
+    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
+
+    # Sin elegir nada manda rb3.toml.
+    run "$T" jugar vanilla
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"--gpu."* ]]
+
+    [ "$("$T" resolucion 1440p)" = 1440p ]
+    [ "$("$T" suavizado fxaa-alto)" = fxaa-alto ]
+    for v in vanilla deluxe; do
+        run "$T" jugar "$v" --gpu.driver=null
+        [ "$status" -eq 0 ]
+        [[ "$output" == *"--gpu.resolution_scale_x=2"* ]]
+        [[ "$output" == *"--gpu.resolution_scale_y=2"* ]]
+        [[ "$output" == *"--gpu.xenos.swap_post_effect=fxaa_extreme"* ]]
+        [[ "$output" == *"--ui.fullscreen=true"* ]]
+        [ "${lines[-1]}" = "--gpu.driver=null" ]
+    done
+    "$T" estado | grep -q "Resolucion: *1440p"
+
+    # Volver a 720p se manda de forma explicita, por si rb3.toml pide otra cosa.
+    "$T" resolucion 720p
+    run "$T" jugar vanilla
+    [[ "$output" == *"--gpu.resolution_scale_x=1"* ]]
+}
+
+@test "resolucion y suavizado rechazan valores invalidos y toleran un archivo danado" {
+    [[ "$("$T" resolucion)" == "sin elegir"* ]]
+    "$T" resolucion 4k
+    run "$T" resolucion 1080p
+    [ "$status" -eq 2 ]
+    [ "$("$T" resolucion)" = 4k ]
+    run "$T" suavizado ""
+    [ "$status" -eq 2 ]
+    echo basura > "$W/datos/resolucion"
+    [[ "$("$T" resolucion)" == "sin elegir"* ]]
+}
+
+@test "el menu cambia la resolucion y el suavizado" {
+    local menu="$W/bin/kiosk-menu.sh" r s
+    install_rb3_recomp_template "${RB3_RECOMP_MENU_TEMPLATE//\/usr\/local\/bin\/rb3-recomp/$T}" "$menu"
+    r="$(grep -oE '^[0-9]+\) Cambiar resolucion' "$menu" | cut -d')' -f1)"
+    s="$(grep -oE '^[0-9]+\) Cambiar suavizado' "$menu" | cut -d')' -f1)"
+    export TERM=xterm
+
+    # Opcion del menu, valor y Enter para la pausa; 5 vuelve al juego.
+    printf '%s\n' "$r" 2 "" "$s" 3 "" 5 | "$menu"
+    [ "$("$T" resolucion)" = 1440p ]
+    [ "$("$T" suavizado)" = fxaa-alto ]
+
+    # Enter y una opcion invalida no cambian nada.
+    printf '%s\n' "$r" "" "$s" 9 "" 5 | "$menu"
+    [ "$("$T" resolucion)" = 1440p ]
+    [ "$("$T" suavizado)" = fxaa-alto ]
+}
+
 @test "jugar se niega si faltan archivos" {
     run "$T" jugar deluxe
     [ "$status" -ne 0 ]

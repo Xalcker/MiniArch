@@ -725,15 +725,26 @@ Para actualizar, reemplaza el contenido de `nuevo`: se activa al volver a abrir 
 juego. La version que habia queda guardada y se recupera desde el menu. Las partidas y
 los registros viven en `~/.local/share/rb3-recomp`, asi que actualizar no los borra.
 
-El menu de mantenimiento permite jugar Vanilla o Deluxe, activar lo copiado, volver a
-la version anterior y ver que falta. Por SSH se hace lo mismo con `rb3-recomp`:
+El menu de mantenimiento permite jugar Vanilla o Deluxe, cambiar la resolucion y el
+suavizado, activar lo copiado, volver a la version anterior y ver que falta. Por SSH se
+hace lo mismo con `rb3-recomp`:
 
 ```bash
 rb3-recomp estado
 rb3-recomp activar --forzar
 rb3-recomp revertir
 rb3-recomp version vanilla
+rb3-recomp resolucion 1440p
+rb3-recomp suavizado fxaa
 ```
+
+- `resolucion`: `720p` (la original), `1440p` o `4k`. El juego solo admite multiplos
+  enteros de 720p, asi que no hay 1080p exacto; la imagen se ajusta a la pantalla. En
+  Windows, con una Radeon RX 6400, dio unos 60 FPS a 720p, 40 a 1440p y 6 a 4K.
+- `suavizado`: `ninguno`, `fxaa` o `fxaa-alto`.
+
+Se aplican a Vanilla y a Deluxe la proxima vez que se abre el juego. Mientras no elijas
+nada, decide el `rb3.toml` que llego con el programa.
 
 Limitacion conocida: la bateria y el teclado MIDI del port solo funcionan en Windows.
 
