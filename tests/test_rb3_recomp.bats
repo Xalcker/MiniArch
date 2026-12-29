@@ -74,6 +74,20 @@ poner_juego() {
     [ ! -e "$W/datos/app.anterior" ]
 }
 
+@test "activar reconoce la version activa sin diffutils, que Arch no trae" {
+    local c
+    poner_programa v1
+    "$T" activar
+    mkdir "$W/path"
+    for c in /usr/bin/* /bin/*; do
+        case "${c##*/}" in cmp|diff) ;; *) ln -sf "$c" "$W/path/" ;; esac
+    done
+    PATH="$W/path" run "$T" activar
+    [ "$status" -eq 3 ]
+    [ -z "$output" ]
+    [ ! -e "$W/datos/app.anterior" ]
+}
+
 @test "activar rechaza una copia danada y conserva la version activa" {
     poner_programa v1
     "$T" activar

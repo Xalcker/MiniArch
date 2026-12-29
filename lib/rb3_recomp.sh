@@ -191,7 +191,8 @@ activar() {
         return 3
     fi
 
-    if [[ -f "$APP/SHA256SUMS" ]] && cmp -s "$origen/SHA256SUMS" "$APP/SHA256SUMS"; then
+    # Sin cmp: viene en diffutils, que no forma parte de la instalacion.
+    if [[ -f "$APP/SHA256SUMS" && "$(< "$origen/SHA256SUMS")" == "$(< "$APP/SHA256SUMS")" ]]; then
         if [[ "$forzar" == "--forzar" ]]; then
             aviso "esa version ya esta activa"
             return 0
@@ -365,7 +366,7 @@ esperar() {
         echo "Copialos desde tu PC, con el usuario $(id -un), a:"
         echo "  \\\\$nombre\\RB3-Recomp"
         echo "  $(id -un)@$nombre.local:$COMPARTIDA"
-        echo "  IP: $(hostname -I 2>/dev/null || true)"
+        echo "  IP: $(ip -4 -o addr show scope global 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4}' | tr '\n' ' ' || true)"
         echo ""
         estado
         if [[ -f "$DATOS/descartada" ]]; then
