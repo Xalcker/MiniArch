@@ -595,7 +595,7 @@ TEMPLATE
 
 RB3_RECOMP_MENU_TEMPLATE="$(kiosk_menu_script "Rock Band 3" "Volver al juego" "Activar la version copiada en nuevo/" /usr/local/bin/update-rb3-recomp \
     --setup "$RB3_RECOMP_MENU_AJUSTES" \
-    --ip-extra '    echo "Carpeta por red: \\$(show_hostname)\RB3-Recomp"' \
+    --ip-extra '    echo "Carpeta por red: \\\\$(show_hostname)\RB3-Recomp"' \
     --extra-label "Jugar Rock Band 3 (Vanilla)" \
     --extra-code '            /usr/local/bin/rb3-recomp version vanilla >/dev/null
             exit 0' \
