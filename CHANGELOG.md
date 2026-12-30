@@ -106,6 +106,9 @@ Infraestructura:
 
 ### Cambiado
 
+- Rock Band 3 recompilado: `RB3_RECOMP_AUDIO_FRAMES` (256 por defecto) fija el bufer de
+  audio de SDL del juego, que abria la salida con 1024 muestras (21 ms) aunque
+  PipeWire trabajara a 128.
 - Wrapper, menu de mantenimiento y `cage-kiosk.service` de YARG, Clone Hero y
   RPCS3 unificados en `lib/kiosk_runtime.sh` (#28): antes eran tres copias casi
   identicas. El wrapper de YARG ahora tambien fija `HOME`, y el

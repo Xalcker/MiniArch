@@ -1087,6 +1087,10 @@ Variables de Rock Band 3 recompilado:
 - `RB3_RECOMP_VIDEO_DRIVER`: vacio (lo elige SDL), `wayland` o `x11`.
 - `RB3_RECOMP_AUDIO_OUTPUT`, `RB3_RECOMP_AUDIO_VOLUME` y
   `RB3_RECOMP_PIPEWIRE_QUANTUM`: igual que las de RPCS3.
+- `RB3_RECOMP_AUDIO_FRAMES`: bufer de audio del juego en muestras (`256` por defecto,
+  unos 5 ms). El juego usa SDL y, sin esta variable, abre la salida con 1024 muestras
+  (21 ms) aunque PipeWire trabaje a 128. Vacio deja el valor de SDL; si hay chasquidos,
+  sube a `512`. Al cambiarlo hay que volver a calibrar el retardo dentro del juego.
 - `RB3_RECOMP_MIN_DISK_GB`: disco minimo en GB. Por defecto `32`.
 
 Nota: `REQUIRE_ROOT_PASSWORD` existe como control interno. Los caminos Cage lo
