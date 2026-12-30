@@ -22,6 +22,31 @@ die() {
     exit 1
 }
 
+# Carpetas donde este script monto algo y respaldo temporal de la particion EFI:
+# cleanup_on_exit las revisa si el script termina a medias (fallo o Ctrl+C).
+CLEANUP_MOUNT_DIRS=()
+ESP_BACKUP_DIR=""
+ESP_BACKUP_PARTITION=""
+
+cleanup_on_exit() {
+    local status=$?
+    local dir
+
+    for dir in "${CLEANUP_MOUNT_DIRS[@]}"; do
+        [[ -d "$dir" ]] || continue
+        umount -R "$dir" 2>/dev/null || true
+        rmdir "$dir" 2>/dev/null || true
+    done
+
+    if [[ -n "$ESP_BACKUP_DIR" && -d "$ESP_BACKUP_DIR" ]]; then
+        warn "El script termino mientras cambiaba el UUID de la particion EFI ($ESP_BACKUP_PARTITION)."
+        warn "Su contenido esta respaldado en $ESP_BACKUP_DIR (se pierde al apagar el live)."
+        warn "Para restaurarlo: mount $ESP_BACKUP_PARTITION /mnt && cp -a $ESP_BACKUP_DIR/. /mnt/ && umount /mnt"
+    fi
+
+    return "$status"
+}
+
 usage() {
     cat <<'EOF'
 Uso:
@@ -328,6 +353,7 @@ refresh_fstab() {
     local backup_path
 
     mount_root=$(mktemp -d /mnt/miniarch-clone.XXXXXX)
+    CLEANUP_MOUNT_DIRS+=("$mount_root")
     esp_partition=$(partition_path "$disk" 1)
     root_partition=$(partition_path "$disk" 2)
     swap_partition=$(partition_path "$disk" 3)
@@ -384,6 +410,7 @@ refresh_grub() {
 
     require_grub_commands
     mount_root=$(mktemp -d /mnt/miniarch-clone.XXXXXX)
+    CLEANUP_MOUNT_DIRS+=("$mount_root")
 
     if ! mount_clone "$disk" "$mount_root"; then
         unmount_clone "$mount_root"
@@ -430,11 +457,17 @@ reformat_esp_uuid() {
     fi
 
     tmp_mount=$(mktemp -d /mnt/miniarch-esp.XXXXXX)
+    CLEANUP_MOUNT_DIRS+=("$tmp_mount")
     backup_dir=$(mktemp -d /tmp/miniarch-esp-backup.XXXXXX)
 
     mount "$esp_partition" "$tmp_mount"
     cp -a "$tmp_mount"/. "$backup_dir"/
     umount "$tmp_mount"
+
+    # Desde aqui y hasta restaurar, la particion EFI queda vacia: si el script se
+    # corta, cleanup_on_exit avisa donde quedo el respaldo.
+    ESP_BACKUP_DIR="$backup_dir"
+    ESP_BACKUP_PARTITION="$esp_partition"
 
     mkfs.fat -F32 "$esp_partition"
     mount "$esp_partition" "$tmp_mount"
@@ -442,8 +475,78 @@ reformat_esp_uuid() {
     sync
     umount "$tmp_mount"
 
+    ESP_BACKUP_DIR=""
+    ESP_BACKUP_PARTITION=""
     rmdir "$tmp_mount"
     rm -rf "$backup_dir"
+}
+
+# Da identidad propia al sistema montado en <raiz>: hostname (si se indica uno),
+# machine-id nuevo y sin llaves de host SSH (sshd las genera al arrancar). Sin esto
+# dos kioskos clonados chocan en la red: mismo nombre .local, mismo nombre del
+# share y la misma llave SSH.
+apply_clone_identity() {
+    local root="$1"
+    local new_hostname="${2:-}"
+    local machine_id
+
+    if [[ -n "$new_hostname" ]]; then
+        echo "$new_hostname" > "$root/etc/hostname"
+        log "Hostname del clon: $new_hostname"
+    fi
+
+    if command -v uuidgen >/dev/null 2>&1; then
+        machine_id=$(uuidgen)
+    else
+        machine_id=$(cat /proc/sys/kernel/random/uuid)
+    fi
+    machine_id="${machine_id//-/}"
+    echo "${machine_id,,}" > "$root/etc/machine-id"
+    chmod 444 "$root/etc/machine-id"
+    if [[ -f "$root/var/lib/dbus/machine-id" && ! -L "$root/var/lib/dbus/machine-id" ]]; then
+        echo "${machine_id,,}" > "$root/var/lib/dbus/machine-id"
+    fi
+    log "machine-id nuevo escrito en el clon."
+
+    rm -f "$root"/etc/ssh/ssh_host_*
+    log "Llaves de host SSH borradas; el clon genera las suyas al arrancar."
+}
+
+reset_clone_identity() {
+    local disk="$1"
+    local mount_root current_hostname answer new_hostname=""
+
+    mount_root=$(mktemp -d /mnt/miniarch-clone.XXXXXX)
+    CLEANUP_MOUNT_DIRS+=("$mount_root")
+
+    if ! mount_clone "$disk" "$mount_root"; then
+        unmount_clone "$mount_root"
+        die "No se pudo montar el clon para cambiar su identidad."
+    fi
+
+    if [[ ! -d "$mount_root/etc" ]]; then
+        unmount_clone "$mount_root"
+        die "El clon no tiene /etc; no parece un disco MiniArch."
+    fi
+
+    current_hostname=$(head -n 1 "$mount_root/etc/hostname" 2>/dev/null || true)
+    while true; do
+        read -rp "$(echo -e "${BLUE}Hostname del clon (Enter conserva '${current_hostname}'): ${NC}")" answer </dev/tty || answer=""
+        answer="${answer//$'\r'/}"
+        answer="${answer//[[:space:]]/}"
+        if [[ -z "$answer" ]]; then
+            warn "El clon conserva el hostname '$current_hostname'; no lo conectes a la misma red que el original."
+            break
+        fi
+        if [[ "$answer" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
+            new_hostname="$answer"
+            break
+        fi
+        warn "Hostname invalido: use letras, digitos y '-', sin empezar ni terminar con '-'."
+    done
+
+    apply_clone_identity "$mount_root" "$new_hostname"
+    unmount_clone "$mount_root"
 }
 
 randomize_clone_ids() {
@@ -512,6 +615,9 @@ main() {
     local target_disk="${2:-}"
     local source_size target_size
 
+    trap cleanup_on_exit EXIT
+    trap 'exit 130' INT TERM
+
     case "${1:-}" in
         -h|--help)
             usage
@@ -557,6 +663,10 @@ main() {
 
     if ask_yes_no "Cambiar UUIDs/GUIDs del disco clonado y regenerar fstab" "yes"; then
         randomize_clone_ids "$target_disk"
+    fi
+
+    if ask_yes_no "Dar identidad propia al clon (hostname, machine-id y llaves SSH)" "yes"; then
+        reset_clone_identity "$target_disk"
     fi
 
     if ask_yes_no "Expandir /home del disco clonado al espacio disponible" "yes"; then

@@ -244,3 +244,73 @@ SH
     ! grep -q 'viejo' "$W/root/etc/fstab"
     grep -Fxq 'UUID=viejo / ext4 defaults 0 1' "$W/root/etc/fstab.clone-backup"
 }
+
+@test "clone-miniarch: al fallar a medias desmonta lo que monto y conserva el codigo de salida" {
+    stub umount; stub rmdir
+    mkdir -p "$W/montado"
+    run_in "$W/clone.sh" "
+        trap cleanup_on_exit EXIT
+        CLEANUP_MOUNT_DIRS+=('$W/montado' '$W/no-existe')
+        exit 7"
+    [ "$status" -eq 7 ]
+    grep -Fxq "umount -R $W/montado" "$CALLS"
+    ! grep -q "no-existe" "$CALLS"
+}
+
+@test "clone-miniarch: si se corta con la particion EFI vacia avisa donde quedo el respaldo" {
+    mkdir -p "$W/respaldo-esp"
+    run_in "$W/clone.sh" "
+        trap cleanup_on_exit EXIT
+        ESP_BACKUP_DIR='$W/respaldo-esp'
+        ESP_BACKUP_PARTITION=/dev/sdb1
+        exit 1"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"$W/respaldo-esp"* ]]
+    [[ "$output" == *"mount /dev/sdb1"* ]]
+    [ -d "$W/respaldo-esp" ]
+}
+
+@test "clone-miniarch: main instala la limpieza antes de cualquier modo, incluido --repair-fstab" {
+    local trap_line case_line
+    trap_line=$(grep -n 'trap cleanup_on_exit EXIT' scripts/clone-miniarch.sh | cut -d: -f1)
+    case_line=$(grep -n -- '--repair-fstab)' scripts/clone-miniarch.sh | cut -d: -f1)
+    [ -n "$trap_line" ] && [ -n "$case_line" ]
+    [ "$trap_line" -lt "$case_line" ]
+    [ "$(grep -c 'CLEANUP_MOUNT_DIRS+=' scripts/clone-miniarch.sh)" -eq 4 ]
+}
+
+@test "clone-miniarch: apply_clone_identity cambia hostname, machine-id y borra las llaves SSH" {
+    local root="$W/clon"
+    mkdir -p "$root/etc/ssh" "$root/var/lib/dbus"
+    echo minirb3 > "$root/etc/hostname"
+    echo 0123456789abcdef0123456789abcdef > "$root/etc/machine-id"
+    cp "$root/etc/machine-id" "$root/var/lib/dbus/machine-id"
+    : > "$root/etc/ssh/ssh_host_ed25519_key"
+    : > "$root/etc/ssh/ssh_host_ed25519_key.pub"
+    : > "$root/etc/ssh/sshd_config"
+
+    run_in "$W/clone.sh" "apply_clone_identity '$root' minirb3-b"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$root/etc/hostname")" = "minirb3-b" ]
+    grep -Eqx '[0-9a-f]{32}' "$root/etc/machine-id"
+    [ "$(cat "$root/etc/machine-id")" != "0123456789abcdef0123456789abcdef" ]
+    cmp -s "$root/etc/machine-id" "$root/var/lib/dbus/machine-id"
+    [ ! -e "$root/etc/ssh/ssh_host_ed25519_key" ]
+    [ ! -e "$root/etc/ssh/ssh_host_ed25519_key.pub" ]
+    [ -e "$root/etc/ssh/sshd_config" ]
+}
+
+@test "clone-miniarch: apply_clone_identity sin hostname conserva el actual" {
+    local root="$W/clon"
+    mkdir -p "$root/etc"
+    echo minirb3 > "$root/etc/hostname"
+    run_in "$W/clone.sh" "apply_clone_identity '$root' ''"
+    [ "$status" -eq 0 ]
+    [ "$(cat "$root/etc/hostname")" = "minirb3" ]
+    grep -Eqx '[0-9a-f]{32}' "$root/etc/machine-id"
+}
+
+@test "CLONING.md: la seccion manual regenera GRUB y documenta la identidad del clon" {
+    grep -Fq 'arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg' CLONING.md
+    grep -Fq '## Identidad del Clon' CLONING.md
+}
