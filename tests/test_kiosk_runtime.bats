@@ -447,6 +447,7 @@ run_menu() { # opcion [args de kiosk_menu_script...]
     run enable_periodic_trim
     [ "$status" -eq 0 ]
     [[ "$output" == *"no se pudo habilitar fstrim.timer"* ]]
+}
 
 # Carga una sola funcion del menu generado y ejecuta los comandos dados.
 run_menu_function() { # funcion comandos
