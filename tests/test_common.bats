@@ -225,3 +225,39 @@ SH
     run chroot_has_command magick
     [ "$status" -eq 1 ]
 }
+
+@test "prompt_bool normaliza tambien los valores que vienen del .env" {
+    ENV_FILE_LOADED=true
+    local value
+    for value in yes si SI Y 1 true; do
+        B="$value"
+        prompt_bool B "Etiqueta" "false" < /dev/null
+        [ "$B" = "true" ]
+    done
+    for value in no N 0 false FALSE; do
+        B="$value"
+        prompt_bool B "Etiqueta" "true" < /dev/null
+        [ "$B" = "false" ]
+    done
+}
+
+@test "prompt_bool rechaza un valor del .env que no es booleano" {
+    ENV_FILE_LOADED=true
+    B="quizas"
+    run prompt_bool B "Etiqueta" "false"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"B invalido en .env: quizas"* ]]
+}
+
+@test "prompt_password falla en lugar de repetirse sin fin cuando no hay entrada" {
+    ENV_FILE_LOADED=false
+    PW=""
+    run timeout 5 bash -c 'source lib/common.sh; ENV_FILE_LOADED=false; PW=""; prompt_password PW "Password"' < /dev/null
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"no hay entrada interactiva"* ]]
+
+    # Se corta tras la primera lectura: tampoco hay bucle.
+    run timeout 5 bash -c 'source lib/common.sh; ENV_FILE_LOADED=false; PW=""; prompt_password PW "Password"' <<< "solo-una-linea"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"confirmacion"* ]]
+}

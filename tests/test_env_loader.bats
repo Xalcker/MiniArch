@@ -121,6 +121,13 @@ setup() {
     [ "$status" -eq 1 ]
 }
 
+@test "acepta un .env con BOM UTF-8 al inicio (guardado en Windows)" {
+    printf '\xEF\xBB\xBFKIOSK_USER=kiosk\r\nKIOSK_HOSTNAME=minirb3\r\n' > "$ENVF"
+    load_env_file "$ENVF"
+    [ "$KIOSK_USER" = "kiosk" ]
+    [ "$KIOSK_HOSTNAME" = "minirb3" ]
+}
+
 @test "los instaladores usan load_env_file y ya no hacen source del .env" {
     local f
     for f in install-cage-yarg.sh install-cage-clonehero.sh install-cage-rpcs3.sh install-cage-kiosk.sh; do

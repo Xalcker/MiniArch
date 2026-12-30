@@ -166,6 +166,12 @@ Infraestructura:
 
 ### Corregido
 
+- `.env`: los booleanos que se preguntan en el modo asistido (`ENABLE_SSH`,
+  `ENABLE_PLYMOUTH`, render por software, overlay de RPCS3) aceptan `yes`, `si`, `1`,
+  `no`... y un valor que no es booleano detiene la instalacion; antes `yes` contaba
+  como `false` sin aviso. Se acepta un `.env` con BOM UTF-8.
+- Los instaladores ya no entran en un bucle infinito al pedir una contrasena sin
+  entrada interactiva (por ejemplo, lanzados con una tuberia).
 - `scripts/clone-miniarch.sh`: si falla o se interrumpe, desmonta lo que habia montado
   y, si la particion EFI quedo vacia a medio cambio de UUID, avisa donde esta su
   respaldo. Ofrece dar identidad propia al clon (hostname, `machine-id` y llaves SSH).
