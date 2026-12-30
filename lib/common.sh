@@ -141,6 +141,12 @@ write_samba_share() {
     fi
 }
 
+# Indica si un comando existe en el sistema destino (/mnt). `command` es un builtin
+# de bash y no un binario: arch-chroot no puede ejecutarlo directamente.
+chroot_has_command() {
+    arch-chroot /mnt bash -c 'command -v "$1"' _ "$1" >/dev/null 2>&1
+}
+
 run_quiet() {
     if [[ "${VERBOSE_INSTALL:-false}" == "true" ]]; then
         "$@"

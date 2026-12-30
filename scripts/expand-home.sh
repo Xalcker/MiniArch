@@ -230,9 +230,12 @@ grow_home_partition() {
 
 resize_home_filesystem() {
     local home_partition="$1"
+    local status=0
 
     log "Revisando filesystem ext4 en $home_partition..."
-    e2fsck -fy "$home_partition"
+    # e2fsck devuelve 1 o 2 cuando corrigio errores: no es un fallo.
+    e2fsck -fy "$home_partition" || status=$?
+    (( status < 4 )) || die "e2fsck dejo errores sin corregir en $home_partition (codigo $status)."
 
     log "Expandiendo filesystem ext4 en $home_partition..."
     resize2fs "$home_partition"

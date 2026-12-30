@@ -631,11 +631,12 @@ show_hostname() {
 }
 
 show_hostname_ips() {
-    if command -v hostname >/dev/null 2>&1; then
-        hostname -I 2>/dev/null || true
-    elif command -v ip >/dev/null 2>&1; then
+    # El hostname de Arch (inetutils) no tiene -I: se pregunta primero a ip.
+    if command -v ip >/dev/null 2>&1; then
         ip -o -4 addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | tr '\n' ' '
         echo ""
+    elif command -v hostname >/dev/null 2>&1; then
+        hostname -I 2>/dev/null || true
     fi
 }
 
@@ -666,7 +667,8 @@ open_shell() {
     echo "Shell de mantenimiento"
     echo "Escriba 'exit' para volver al menu."
     echo ""
-    "${SHELL:-/bin/bash}"
+    # El codigo de salida del shell es el de su ultimo comando: no debe cerrar el menu.
+    "${SHELL:-/bin/bash}" || true
 }
 
 update_kiosk_app() {

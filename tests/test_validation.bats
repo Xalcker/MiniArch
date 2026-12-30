@@ -588,6 +588,53 @@ setup() {
     rm -f "$tmp_file"
 }
 
+@test "validate_identity_config: acepta valores normales y los no definidos" {
+    mkdir -p "$BATS_TEST_TMPDIR/zi/America"
+    : > "$BATS_TEST_TMPDIR/zi/America/Phoenix"
+    ZONEINFO_DIR="$BATS_TEST_TMPDIR/zi" KIOSK_USER=kiosk KIOSK_HOSTNAME=minirb3 TIMEZONE=America/Phoenix \
+        run validate_identity_config
+    [ "$status" -eq 0 ]
+
+    unset KIOSK_USER KIOSK_HOSTNAME TIMEZONE
+    run validate_identity_config
+    [ "$status" -eq 0 ]
+}
+
+@test "validate_identity_config: rechaza usuarios que useradd no aceptaria" {
+    local user
+    for user in Kiosk "mi usuario" 1kiosk root "kiosk;"; do
+        KIOSK_USER="$user" run validate_identity_config
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"KIOSK_USER"* ]]
+    done
+}
+
+@test "validate_identity_config: rechaza hostnames invalidos" {
+    local host
+    for host in "mini kiosk" "-mini" "mini-" "mini_kiosk" "mini.local"; do
+        KIOSK_HOSTNAME="$host" run validate_identity_config
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"KIOSK_HOSTNAME"* ]]
+    done
+}
+
+@test "validate_identity_config: rechaza una zona horaria que no existe" {
+    mkdir -p "$BATS_TEST_TMPDIR/zi/America"
+    : > "$BATS_TEST_TMPDIR/zi/America/Phoenix"
+    local zone
+    for zone in America/Pheonix "../etc/passwd" America; do
+        ZONEINFO_DIR="$BATS_TEST_TMPDIR/zi" TIMEZONE="$zone" run validate_identity_config
+        [ "$status" -eq 1 ]
+        [[ "$output" == *"TIMEZONE"* ]]
+    done
+}
+
+@test "validate_security_config: tambien valida usuario, hostname y zona" {
+    KIOSK_PASSWORD="una-clave-larga" KIOSK_USER="Mal Usuario" run validate_security_config
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"KIOSK_USER"* ]]
+}
+
 @test "is_block_device real devuelve falso para una ruta que no existe" {
     unset -f is_block_device
     source lib/validation.sh
