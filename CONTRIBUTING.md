@@ -51,14 +51,17 @@ Mantener responsabilidades claras:
 - `drivers.sh`: audio, codecs, Bluetooth y drivers compartidos.
 - `cage.sh`: Cage, usuario y wrapper de YARG.
 - `kiosk_runtime.sh`: prologo del wrapper (entorno, DBus, PipeWire), menu de
-  mantenimiento y `cage-kiosk.service` comunes a YARG, Clone Hero y RPCS3. Un
-  arreglo del arranque o del menu se hace aqui y no en cada app.
+  mantenimiento y `cage-kiosk.service` comunes a YARG, Clone Hero, RPCS3 y Rock
+  Band 3 recompilado. Un arreglo del arranque o del menu se hace aqui y no en cada
+  app.
 - `yarg.sh`: descarga/configuracion de YARG, Samba y updater.
 - `clonehero.sh`: descarga/configuracion de Clone Hero, Samba, updater y CSV.
 - `rpcs3.sh`: descarga/configuracion de RPCS3, firmware, Samba, wrapper y
   updater.
 - `rb3_recomp.sh`: carpeta compartida, comando `rb3-recomp`, menu y wrapper de Rock
   Band 3 recompilado. No agregues archivos del juego, su arte ni codigo generado.
+- `rb3_recomp_ajustes.py`: menus de jugadores, perfiles, MIDI, microfonos y volumen
+  de Rock Band 3 recompilado.
 - `customization.sh`: limpieza visual, cursor y assets.
 - `finalization.sh`: red, SSH opcional y desmontaje.
 
@@ -93,9 +96,10 @@ bash -n scripts/clone-miniarch.sh scripts/expand-home.sh
 Si tocas `lib/drivers.sh`, `lib/validation.sh` o `lib/plymouth.sh`, revisa que
 no rompa los caminos Cage.
 
-`scripts/clone-miniarch.sh` y `scripts/expand-home.sh` no tienen pruebas BATS:
-si los modificas, pruebalos en una VM con un disco de prueba y menciona en el
-PR como los validaste.
+Las pruebas de `scripts/clone-miniarch.sh` y `scripts/expand-home.sh`
+(`test_disk_scripts.bats`) simulan las herramientas de disco: si los modificas,
+pruebalos tambien en una VM con un disco de prueba y menciona en el PR como los
+validaste.
 
 ## Pull Requests
 
@@ -103,8 +107,8 @@ Incluye:
 
 - Que cambio.
 - Por que.
-- Que camino afecta: Cage/YARG, Cage/Clone Hero, Cage/RPCS3, Cage/foot o varios
-  (si tocas `lib/`, revisa los cinco).
+- Que camino afecta: Cage/YARG, Cage/Clone Hero, Cage/RPCS3, Cage/Rock Band 3
+  recompilado, Cage/foot o varios (si tocas `lib/`, revisa los cinco).
 - Pruebas ejecutadas.
 - Riesgos conocidos.
 

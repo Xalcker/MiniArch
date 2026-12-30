@@ -1,7 +1,7 @@
 # MiniArch
 
-Instaladores automatizados para crear kioskos de Arch Linux orientados a YARG
-(Yet Another Rhythm Game).
+Instaladores automatizados para crear kioskos de Arch Linux para juegos de ritmo:
+YARG (Yet Another Rhythm Game), Clone Hero, RPCS3 y Rock Band 3 recompilado.
 
 Repositorio oficial: [Xalcker/MiniArch](https://github.com/Xalcker/MiniArch).
 
@@ -156,8 +156,10 @@ de shaders no caben en el `/home` de un disco de 16 GB.
 - Cage, Wayland/XWayland, Mesa, Vulkan Intel/AMD y NVIDIA opcional.
 - PipeWire, reglas HID, limites de tiempo real, `cpupower` y zram.
 - SSH habilitado por defecto y share Samba `RB3-Recomp` con password.
-- Comando `/usr/local/bin/rb3-recomp`, menu de mantenimiento, wrapper
-  `/usr/local/bin/run-rb3-recomp.sh` y servicio `cage-kiosk.service`.
+- Comando `/usr/local/bin/rb3-recomp`, menu de mantenimiento
+  (`/usr/local/bin/kiosk-menu.sh`), wrapper `/usr/local/bin/run-rb3-recomp.sh` y
+  servicio `cage-kiosk.service`.
+- `/usr/local/bin/update-rb3-recomp`: activa lo copiado en `nuevo`; lo usa el menu.
 
 No instala compiladores ni descarga el juego.
 
@@ -723,9 +725,31 @@ sha256sum rb3 rb3.toml *.so* > SHA256SUMS
 `<sha256>  deluxe`: los `default.xex` con los que se compilo. Si esta, el kiosko avisa
 cuando los archivos del juego no corresponden al ejecutable.
 
-Para actualizar, reemplaza el contenido de `nuevo`: se activa al volver a abrir el
-juego. La version que habia queda guardada y se recupera desde el menu. Las partidas y
-los registros viven en `~/.local/share/rb3-recomp`, asi que actualizar no los borra.
+### Actualizar El Juego Recompilado
+
+No hace falta reinstalar: reemplaza el contenido de `nuevo`. Puedes copiar con el juego
+abierto, porque el kiosko ejecuta su propia copia. Desde la PC que tiene la compilacion,
+con su `SHA256SUMS` ya generado:
+
+```bash
+ssh kiosk@minirb3.local 'rm -rf RB3-Recomp/nuevo'
+scp -r ./mi-compilacion kiosk@minirb3.local:RB3-Recomp/nuevo
+```
+
+Al terminar la copia espera unos 20 segundos, cierra el juego y elige `Volver al juego`
+en el menu: ahi se valida y se activa. `rb3-recomp estado` muestra desde cuando esta
+activa. Si no se activo, cierra el juego y usa `rb3-recomp activar --forzar` para ver el
+motivo.
+
+La version que habia queda guardada y se recupera desde el menu o con
+`rb3-recomp revertir`. Las partidas y los registros viven en
+`~/.local/share/rb3-recomp`, asi que actualizar no los borra.
+
+Esto actualiza el juego, no los menus ni los scripts de MiniArch (`rb3-recomp`,
+`rb3-recomp-ajustes`, `kiosk-menu.sh` y `run-rb3-recomp.sh`). Un kiosko instalado no los
+actualiza solo: conserva los de la version de MiniArch con la que se instalo.
+
+### Menu Y Comandos
 
 El menu de mantenimiento permite jugar Vanilla o Deluxe, cambiar la resolucion y el
 suavizado, elegir jugadores, perfiles, instrumentos MIDI y microfonos, activar lo
@@ -1100,8 +1124,9 @@ MiniArch/
 |   |-- clonehero_1080p.png
 |   |-- plymouth-image_720p.png  # imagen generica de respaldo
 |   |-- plymouth-image_1080p.png
-|   |-- rpcs3_720p.png           # opcional (no incluida)
-|   |-- rpcs3_1080p.png          # opcional (no incluida)
+|   |-- rpcs3_720p.png           # Plymouth del camino RPCS3
+|   |-- rpcs3_1080p.png
+|   |-- rpcs3-input-Default.yml  # entrada de RPCS3: jugador 1 = control Xbox
 |   |-- create-example-assets.sh # genera una imagen de ejemplo con ImageMagick
 |   |-- plymouth-image.png.example
 |   `-- cursor/                  # guitar-pick-left.png (ver cursor/README.md)
@@ -1139,13 +1164,13 @@ MiniArch/
 La suite BATS cubre los modulos compartidos (`validation`, `partitioning`,
 `bootloader`, `plymouth`, `drivers`, `finalization`, `customization`, `common`),
 el cargador del `.env`, la proteccion del disco, la deteccion de NVIDIA, los
-tamanos de particion y el camino RPCS3 (con `find_game` y `update-rpcs3`
-ejecutados de verdad). Los wrappers y menus de `lib/cage.sh`, `lib/yarg.sh` y
-`lib/clonehero.sh` se verifican sobre todo con `grep` sobre el texto (salvo
-`update-clonehero`, que si se ejecuta en una prueba)
-(`test_song_paths_and_menu.bats`); las pruebas de integracion estan omitidas
-(ver #12 y #24). `scripts/clone-miniarch.sh` y `scripts/expand-home.sh` no tienen
-pruebas automaticas: pruebalos en una VM con un disco de prueba.
+tamanos de particion, el camino RPCS3 (con `find_game` y `update-rpcs3`
+ejecutados de verdad) y el de Rock Band 3 recompilado (`rb3-recomp`, su menu y su
+wrapper). Los wrappers de YARG y Clone Hero se generan y se ejecutan con programas
+simulados (`test_wrappers.bats`); las pruebas de integracion estan omitidas
+(ver #12 y #24). `scripts/clone-miniarch.sh` y `scripts/expand-home.sh` se prueban
+con herramientas de disco simuladas (`test_disk_scripts.bats`): si los cambias,
+pruebalos tambien en una VM con un disco de prueba.
 
 ## Desarrollo Y Pruebas
 
@@ -1282,7 +1307,9 @@ ls -la /opt/RPCS3 /home/kiosk/Games
 - Si ves `no se encontro el juego`, el titulo no coincide: revisa
   `RPCS3_GAME_MATCH` o fija `RPCS3_GAME_PATH` al `.iso` o al `EBOOT.BIN`.
 - Si la ventana no aparece o no responde el teclado/mando, prueba
-  `RPCS3_QT_PLATFORM=xcb` (XWayland) o `wayland` y reinstala el wrapper.
+  `RPCS3_QT_PLATFORM="xcb"` (XWayland) o `"wayland"`. En un kiosko ya instalado se
+  cambia en `/usr/local/bin/run-rpcs3.sh`, no en `.env`, y se aplica con
+  `sudo systemctl restart cage-kiosk.service`.
 - RPCS3 necesita Vulkan y una CPU con AVX2; en maquinas virtuales sin GPU no
   correra a una velocidad jugable.
 - Si un juego dejo de funcionar de repente, borra la cache (es seguro; solo
@@ -1307,7 +1334,9 @@ ls -la ~/.local/share/rb3-recomp/logs
   tiene; el mensaje dice cual.
 - `Bus error` al abrir: `/dev/shm` no tiene espacio para la memoria de la consola
   emulada. Revisa `df -h /dev/shm`.
-- Si la ventana no aparece, prueba `RB3_RECOMP_VIDEO_DRIVER=x11` o `wayland`.
+- Si la ventana no aparece, prueba `RB3_RECOMP_VIDEO_DRIVER="x11"` o `"wayland"`. En un
+  kiosko ya instalado se cambia en `/usr/local/bin/run-rb3-recomp.sh`, no en `.env`, y se
+  aplica con `sudo systemctl restart cage-kiosk.service`.
 - Si `rb3-recomp midi` no muestra el instrumento, revisa que aparezca en `aseqdump -l` y
   que exista `/dev/snd/seq` (`sudo modprobe snd-seq`).
 
