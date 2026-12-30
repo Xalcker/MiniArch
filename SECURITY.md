@@ -171,6 +171,13 @@ sudo update-clonehero
 sudo update-rpcs3
 ```
 
+Rock Band 3 recompilado no descarga nada: activa lo que copiaste en `nuevo`, despues de
+comprobar `SHA256SUMS`. Copia solo compilaciones tuyas o de confianza:
+
+```bash
+rb3-recomp activar --forzar
+```
+
 Nota: si instalaste `stable-latest` o `nightly`, `update-yarg` consulta el
 latest correspondiente al actualizar.
 
