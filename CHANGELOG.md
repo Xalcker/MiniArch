@@ -166,6 +166,11 @@ Infraestructura:
 
 ### Corregido
 
+- `.env`: todos los booleanos se normalizan al cargar la configuracion (`yes`, `si`,
+  `True`, `1`... pasan a `true`/`false`) y un valor que no es booleano detiene la
+  instalacion antes de tocar el disco. Antes solo se cubrian los del modo asistido:
+  `RPCS3_MIDI_DRUMS=True` contaba como `false` y `SAMBA_GUEST=yes` en Rock Band 3
+  recompilado abria el share a invitados.
 - `.env`: los booleanos que se preguntan en el modo asistido (`ENABLE_SSH`,
   `ENABLE_PLYMOUTH`, render por software, overlay de RPCS3) aceptan `yes`, `si`, `1`,
   `no`... y un valor que no es booleano detiene la instalacion; antes `yes` contaba

@@ -261,3 +261,49 @@ SH
     [ "$status" -eq 1 ]
     [[ "$output" == *"confirmacion"* ]]
 }
+
+@test "normalize_bool_settings deja true/false y no toca lo vacio o sin definir" {
+    ENABLE_SSH=yes RPCS3_MIDI_DRUMS=True SAMBA_GUEST=0 RB3DX_DOWNLOAD=NO INSTALL_NVIDIA=""
+    unset RPCS3_PAD_AUTO
+    normalize_bool_settings
+    [ "$ENABLE_SSH" = "true" ]
+    [ "$RPCS3_MIDI_DRUMS" = "true" ]
+    [ "$SAMBA_GUEST" = "false" ]
+    [ "$RB3DX_DOWNLOAD" = "false" ]
+    [ -z "$INSTALL_NVIDIA" ]
+    [ -z "${RPCS3_PAD_AUTO+definida}" ]
+}
+
+@test "normalize_bool_settings falla y nombra cada variable que no es booleana" {
+    ENABLE_SSH=quizas RPCS3_PAD_AUTO=auto ENABLE_PLYMOUTH=true
+    run normalize_bool_settings
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"ENABLE_SSH invalido: quizas"* ]]
+    [[ "$output" == *"RPCS3_PAD_AUTO invalido: auto"* ]]
+    [[ "$output" != *"ENABLE_PLYMOUTH"* ]]
+}
+
+@test "normalize_bool_settings acepta una lista propia de nombres" {
+    MI_OPCION=si ENABLE_SSH=quizas
+    normalize_bool_settings MI_OPCION
+    [ "$MI_OPCION" = "true" ]
+}
+
+@test "toda variable booleana de .env.example esta en ENV_BOOL_SETTINGS" {
+    local name
+    while read -r name; do
+        [[ " ${ENV_BOOL_SETTINGS[*]} " == *" $name "* ]] || { echo "falta $name en ENV_BOOL_SETTINGS"; return 1; }
+    done < <(grep -oE '^#? ?[A-Z0-9_]+=(true|false)$' .env.example | sed -E 's/^#? ?//; s/=.*//')
+}
+
+@test "los cinco instaladores normalizan los booleanos justo despues de cargar el .env" {
+    local f load norm defaults
+    for f in install-cage-*.sh; do
+        load=$(grep -n 'load_env_file "\$SCRIPT_DIR/.env"' "$f" | head -n 1 | cut -d: -f1)
+        norm=$(grep -n '^normalize_bool_settings || exit 1$' "$f" | head -n 1 | cut -d: -f1)
+        defaults=$(grep -n '^DISK_DEVICE=' "$f" | head -n 1 | cut -d: -f1)
+        [ -n "$load" ] && [ -n "$norm" ] && [ -n "$defaults" ]
+        [ "$load" -lt "$norm" ]
+        [ "$norm" -lt "$defaults" ]
+    done
+}

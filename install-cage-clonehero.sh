@@ -23,6 +23,9 @@ else
     warn "No existe $SCRIPT_DIR/.env; se usara modo asistido interactivo."
 fi
 
+# "yes", "si", "1"... pasan a true/false; un valor que no es booleano detiene todo aqui.
+normalize_bool_settings || exit 1
+
 DISK_DEVICE="${DISK_DEVICE:-ask}"
 KIOSK_USER="${KIOSK_USER:-kiosk}"
 KIOSK_PASSWORD="${KIOSK_PASSWORD:-}"
