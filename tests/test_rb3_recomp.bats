@@ -378,6 +378,13 @@ poner_juego() {
     [ "$(tr '\n' ' ' < "$W/secciones")" = "jugadores midi microfonos opciones " ]
 }
 
+@test "el menu muestra la carpeta de red con dos barras al inicio" {
+    install_rb3_recomp_template "$RB3_RECOMP_MENU_TEMPLATE" "$W/bin/menu"
+    export TERM=xterm
+    printf '%s\n' 3 "" 5 | "$W/bin/menu" > "$W/salida"
+    grep -Eq '^Carpeta por red: \\\\[^\\]+\\RB3-Recomp$' "$W/salida"
+}
+
 @test "jugar se niega si faltan archivos" {
     run "$T" jugar deluxe
     [ "$status" -ne 0 ]

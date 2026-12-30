@@ -240,6 +240,13 @@ fake_appimage() {
     bash -n "$BATS_TEST_TMPDIR/m.sh"
 }
 
+@test "el menu de RPCS3 muestra la carpeta de red con dos barras al inicio" {
+    printf '%s\n' "$RPCS3_MENU_TEMPLATE" > "$BATS_TEST_TMPDIR/m.sh"
+    export TERM=xterm
+    printf '%s\n' 3 "" 5 | bash "$BATS_TEST_TMPDIR/m.sh" > "$BATS_TEST_TMPDIR/salida"
+    grep -Eq '^Juegos por red: \\\\[^\\]+\\RPCS3-Games$' "$BATS_TEST_TMPDIR/salida"
+}
+
 @test "el wrapper lanza el juego con --no-gui y abre la GUI cuando falta el juego o se pide" {
     render_wrapper "/home/k/Games" > "$BATS_TEST_TMPDIR/w.sh"
     grep -Fq -- '--no-gui "$GAME"' "$BATS_TEST_TMPDIR/w.sh"

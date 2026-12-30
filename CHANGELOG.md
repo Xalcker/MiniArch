@@ -158,6 +158,8 @@ Infraestructura:
 
 ### Corregido
 
+- Menu de mantenimiento de RPCS3 y de Rock Band 3 recompilado: la carpeta de red se
+  muestra con dos barras al inicio (`\\kiosko\...`); antes salia con una sola.
 - Plymouth: el hook se agrega tambien cuando `HOOKS` usa `systemd` en lugar de
   `udev`, y el tema se activa antes de regenerar el initramfs. Antes la imagen
   no entraba en el initramfs y solo se veia un instante al final del arranque.

@@ -632,7 +632,7 @@ TEMPLATE
 # de RPCS3 (configuracion, firmware, juegos y controles) y las de RB3DX.
 RPCS3_MENU_TEMPLATE="$(kiosk_menu_script "RPCS3" "Volver al juego" "Actualizar RPCS3" /usr/local/bin/update-rpcs3 \
     --setup 'GUI_FLAG="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/rpcs3-open-gui"' \
-    --ip-extra '    echo "Juegos por red: \\$(show_hostname)\RPCS3-Games"' \
+    --ip-extra '    echo "Juegos por red: \\\\$(show_hostname)\RPCS3-Games"' \
     --extra-label "Abrir RPCS3 (configuracion, firmware, juegos y controles)" \
     --extra-code '            # El wrapper ve este archivo al salir del menu y abre la GUI de RPCS3.
             touch "$GUI_FLAG"
