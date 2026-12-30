@@ -1078,6 +1078,19 @@ wifi_setup() {
     [ ! -e "$OUT_DIR/miniarch-wifi-1.nmconnection" ]
 }
 
+@test "copy_live_wifi_profiles: omite un nombre con barra invertida y acepta uno con asterisco" {
+    wifi_setup
+    # iwd guarda "a\b" como "=" + hexadecimal.
+    printf '[Security]\nPassphrase=clave-123456\n' > "$IWD_DIR/=615c62.psk"
+    printf '[Security]\nPassphrase=clave-123456\n' > "$IWD_DIR/Red*.psk"
+
+    run copy_live_wifi_profiles
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"caracteres no soportados"* ]]
+    grep -qx 'ssid=Red\*' "$OUT_DIR/miniarch-wifi-1.nmconnection"
+    [ ! -e "$OUT_DIR/miniarch-wifi-2.nmconnection" ]
+}
+
 @test "copy_live_wifi_profiles: con COPY_LIVE_WIFI=false o sin directorio de iwd no hace nada" {
     wifi_setup
     printf '[Security]\nPassphrase=clave-123456\n' > "$IWD_DIR/Red.psk"

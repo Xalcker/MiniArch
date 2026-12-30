@@ -290,7 +290,7 @@ PY
 @test "update-yarg y update-clonehero no descargan si ya esta la ultima version y aceptan --force" {
     for f in lib/yarg.sh lib/clonehero.sh; do
         grep -Fq 'URL_MARK=' "$f"
-        grep -Fq '[[ "\${1:-}" == "--force" ]]' "$f"
+        grep -Fq -- '--force' "$f"
         grep -Fq '.install-url' "$f"
     done
 }
@@ -415,4 +415,35 @@ run_menu() { # opcion [args de kiosk_menu_script...]
     grep -Fxq '8) Actualizar RPCS3' "$BATS_TEST_TMPDIR/m.sh"
     grep -Fxq '9) Reiniciar Kiosko' "$BATS_TEST_TMPDIR/m.sh"
     grep -Fxq '10) Apagar Kiosko' "$BATS_TEST_TMPDIR/m.sh"
+}
+
+# Carga una sola funcion del menu generado y ejecuta los comandos dados.
+run_menu_function() { # funcion comandos
+    kiosk_menu_script YARG "Volver a YARG" "Actualizar YARG Stable" /usr/local/bin/update-yarg \
+        > "$BATS_TEST_TMPDIR/m.sh"
+    sed -n "/^$1() {\$/,/^}\$/p" "$BATS_TEST_TMPDIR/m.sh" > "$BATS_TEST_TMPDIR/fn.sh"
+    [ -s "$BATS_TEST_TMPDIR/fn.sh" ]
+    PATH="$STUBS:$PATH" run bash -c "set -euo pipefail; source '$BATS_TEST_TMPDIR/fn.sh'; $2"
+}
+
+@test "el menu saca las IPs de ip: el hostname de Arch no tiene -I" {
+    stub hostname 'if [[ "${1:-}" == "-I" ]]; then echo "hostname: invalid option" >&2; exit 64; fi; echo minirb3'
+    stub ip 'echo "2: wlp6s0    inet 192.168.0.74/24 brd 192.168.0.255 scope global wlp6s0"'
+    run_menu_function show_hostname_ips 'echo "IPs: $(show_hostname_ips)"'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"IPs: 192.168.0.74"* ]]
+}
+
+@test "salir del shell de mantenimiento con error no cierra el menu" {
+    stub clear 'true'
+    run_menu_function open_shell 'SHELL=/bin/false; open_shell; echo "sigue en el menu"'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"sigue en el menu"* ]]
+}
+
+@test "el descargador de canciones conserva el ZIP si la extraccion falla" {
+    for f in lib/yarg.sh lib/clonehero.sh; do
+        grep -Fq 'if unzip -o "\$target" -d "\$SONGS_DIR"; then' "$f"
+        grep -Fq 'Fallo la extraccion; se conserva \$target' "$f"
+    done
 }

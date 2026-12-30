@@ -42,7 +42,7 @@ resolve_clonehero_download_url() {
             | grep -E '"browser_download_url":' \
             | sed -E 's/.*"browser_download_url": "([^"]+)".*/\1/' \
             | grep -Eiv 'aarch64|arm64' \
-            | grep -Ei 'linux.*\.(zip|tar\.xz|tar\.gz|appimage)$' \
+            | grep -Ei 'linux.*\.(zip|tar\.xz|tar\.gz|tar|appimage)$' \
             | head -n 1 || true)
     fi
 
@@ -97,7 +97,7 @@ install_clonehero() {
                 return 1
             fi
             ;;
-        *.tar.xz|*.txz|*.tar.gz|*.tgz)
+        *.tar.xz|*.txz|*.tar.gz|*.tgz|*.tar)
             if ! run_quiet arch-chroot /mnt tar -xf "$chroot_package_file" -C /opt/CloneHero/.new; then
                 log_error "Fallo al extraer Clone Hero"
                 return 1
@@ -261,7 +261,7 @@ resolve_latest_release_url() {
             | grep -E '"browser_download_url":' \
             | sed -E 's/.*"browser_download_url": "([^"]+)".*/\1/' \
             | grep -Eiv 'aarch64|arm64' \
-            | grep -Ei 'linux.*\.(zip|tar\.xz|tar\.gz|appimage)$' \
+            | grep -Ei 'linux.*\.(zip|tar\.xz|tar\.gz|tar|appimage)$' \
             | head -n 1 || true)"
     fi
 
@@ -304,7 +304,7 @@ case "\${CLONEHERO_URL,,}" in
         unzip -tq "\$PACKAGE_FILE" >/dev/null
         unzip -o "\$PACKAGE_FILE" -d "\$INSTALL_DIR/.new" >/dev/null
         ;;
-    *.tar.xz|*.txz|*.tar.gz|*.tgz)
+    *.tar.xz|*.txz|*.tar.gz|*.tgz|*.tar)
         tar -xf "\$PACKAGE_FILE" -C "\$INSTALL_DIR/.new"
         ;;
     *.appimage)
@@ -543,9 +543,13 @@ download_link() {
         read -r -p "Extraer ZIP en Songs y borrar el ZIP? [s/N]: " unzip_answer <&3
         case "\${unzip_answer,,}" in
             s|y|si|yes)
-                unzip -o "\$target" -d "\$SONGS_DIR"
-                rm -f "\$target"
-                echo "Extraido en \$SONGS_DIR"
+                if unzip -o "\$target" -d "\$SONGS_DIR"; then
+                    rm -f "\$target"
+                    echo "Extraido en \$SONGS_DIR"
+                else
+                    echo "Fallo la extraccion; se conserva \$target" >&2
+                    return 1
+                fi
                 ;;
             *)
                 echo "Guardado: \$target"

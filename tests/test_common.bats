@@ -210,3 +210,18 @@ SH
     [ "$(grep -c '^\[Uno\]' "$SAMBA_CONF")" -eq 1 ]
     [ "$(grep -c '^\[Dos\]' "$SAMBA_CONF")" -eq 1 ]
 }
+
+@test "chroot_has_command pregunta dentro del chroot con bash -c" {
+    arch-chroot() {
+        printf '%s\n' "$*" > "$BATS_TEST_TMPDIR/chroot.args"
+        [[ "$1" == "/mnt" && "$2" == "bash" && "$3" == "-c" && "${*: -1}" == "magick" ]]
+    }
+
+    run chroot_has_command magick
+    [ "$status" -eq 0 ]
+    grep -Fq 'command -v' "$BATS_TEST_TMPDIR/chroot.args"
+
+    arch-chroot() { return 1; }
+    run chroot_has_command magick
+    [ "$status" -eq 1 ]
+}

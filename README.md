@@ -442,6 +442,7 @@ Canal de YARG: stable fijo, stable-latest o nightly? [stable/stable-latest/night
 `sudo update-yarg` respeta el canal instalado. En `stable` usa `YARG_URL`; en
 `stable-latest` consulta el latest estable; en `nightly` consulta el latest de
 `YARG-BleedingEdge` antes de descargar.
+Para cambiar de canal en una sola ejecucion: `sudo update-yarg --channel stable-latest`.
 Si ya tienes la ultima version no descarga nada; `sudo update-yarg --force` la
 reinstala igual. `update-clonehero` hace lo mismo (`--force` incluido).
 

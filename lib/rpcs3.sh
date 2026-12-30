@@ -375,7 +375,10 @@ chmod +x "$WORK_DIR/RPCS3.AppImage"
 # Se extrae primero y solo se reemplaza la instalacion si la extraccion salio bien.
 # El runtime nuevo avisa "Failed to utilize FUSE" por stderr cuando no hay FUSE; no es un
 # error (abajo se extrae sin FUSE), asi que se silencia para no parecer un fallo.
-(cd "$WORK_DIR" && ./RPCS3.AppImage --appimage-extract >/dev/null 2>&1) || true
+# Si un metodo de extraccion falla, su arbol se descarta: una extraccion cortada
+# (disco lleno, descarga truncada) puede traer AppRun y aun asi estar incompleta.
+(cd "$WORK_DIR" && ./RPCS3.AppImage --appimage-extract >/dev/null 2>&1) || \
+    rm -rf "$WORK_DIR/squashfs-root" "$WORK_DIR/AppDir"
 if [[ ! -x "$WORK_DIR/squashfs-root/AppRun" ]]; then
     # Runtime nuevo sin FUSE disponible: se lee la imagen directo (DwarFS en
     # los AppImage actuales; squashfs en los clasicos).
@@ -387,7 +390,8 @@ if [[ ! -x "$WORK_DIR/squashfs-root/AppRun" ]]; then
     if curl -fL --retry 3 --retry-delay 2 -o "$DWARFS_BIN" \
         "https://github.com/mhx/dwarfs/releases/download/v0.15.8/dwarfs-universal-0.15.8-Linux-x86_64"; then
         chmod +x "$DWARFS_BIN"
-        "$DWARFS_BIN" --tool=dwarfsextract -i "$img" -O auto -o "$WORK_DIR/squashfs-root" || true
+        "$DWARFS_BIN" --tool=dwarfsextract -i "$img" -O auto -o "$WORK_DIR/squashfs-root" || \
+            rm -rf "$WORK_DIR/squashfs-root"
     fi
     if [[ ! -x "$WORK_DIR/squashfs-root/AppRun" ]]; then
         command -v unsquashfs >/dev/null 2>&1 || pacman -Sy --noconfirm --needed squashfs-tools
@@ -395,7 +399,8 @@ if [[ ! -x "$WORK_DIR/squashfs-root/AppRun" ]]; then
         shentsize=$(od -An -t u2 -j 58 -N 2 "$img" | tr -d ' ')
         shnum=$(od -An -t u2 -j 60 -N 2 "$img" | tr -d ' ')
         rm -rf "$WORK_DIR/squashfs-root"
-        unsquashfs -f -q -o "$((shoff + shentsize * shnum))" -d "$WORK_DIR/squashfs-root" "$img" || true
+        unsquashfs -f -q -o "$((shoff + shentsize * shnum))" -d "$WORK_DIR/squashfs-root" "$img" || \
+            rm -rf "$WORK_DIR/squashfs-root"
     fi
 fi
 # El runtime nuevo (uruntime) extrae a ./AppDir y deja squashfs-root como un

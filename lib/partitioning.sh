@@ -327,6 +327,15 @@ partition_disk() {
         return 1
     fi
 
+    # Cada parted hace que udev quite y vuelva a crear los nodos de las particiones;
+    # se espera a que esten antes de formatear.
+    if command -v partprobe &> /dev/null; then
+        run_quiet partprobe "$device" || true
+    fi
+    if command -v udevadm &> /dev/null; then
+        run_quiet udevadm settle || true
+    fi
+
     log "Particionamiento completado exitosamente"
     return 0
 }

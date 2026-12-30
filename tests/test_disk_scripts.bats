@@ -92,6 +92,69 @@ run_in() {
     [ "$(sed -n 2p "$CALLS")" = "resize2fs /dev/sdb4" ]
 }
 
+@test "expand-home: e2fsck que corrige errores (codigo 1) no aborta; errores sin corregir si" {
+    stub e2fsck 1; stub resize2fs
+    run_in "$W/expand.sh" 'resize_home_filesystem /dev/sdb4'
+    [ "$status" -eq 0 ]
+    grep -Fxq "resize2fs /dev/sdb4" "$CALLS"
+
+    : > "$CALLS"
+    stub e2fsck 4
+    run_in "$W/expand.sh" 'resize_home_filesystem /dev/sdb4'
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"errores sin corregir"* ]]
+    ! grep -q "resize2fs" "$CALLS"
+}
+
+@test "clone-miniarch: check_ext4 acepta errores corregidos y falla con errores sin corregir" {
+    stub e2fsck 1
+    run_in "$W/clone.sh" 'check_ext4 /dev/sdb2; echo sigue'
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"sigue"* ]]
+
+    stub e2fsck 8
+    run_in "$W/clone.sh" 'check_ext4 /dev/sdb2; echo sigue'
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"errores sin corregir"* ]]
+    [[ "$output" != *"sigue"* ]]
+}
+
+@test "clone-miniarch: ensure_whole_disk rechaza una particion" {
+    stub lsblk 0 "part"
+    run_in "$W/clone.sh" 'ensure_whole_disk /dev/sda2'
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"no parece ser un disco completo"* ]]
+
+    stub lsblk 0 "disk"
+    run_in "$W/clone.sh" 'ensure_whole_disk /dev/sda'
+    [ "$status" -eq 0 ]
+}
+
+@test "clone-miniarch: un mapa viejo de ddrescue no se reutiliza ni queda al terminar" {
+    local map="/tmp/miniarch-ddrescue-origenprueba-to-destinoprueba.map"
+    # ddrescue simulado: falla si recibe un mapa que ya existia antes de la primera pasada.
+    cat > "$STUBS/ddrescue" <<SH
+#!/bin/bash
+echo "ddrescue \$*" >> "$CALLS"
+if [[ ! -e "$W/primera" && -e "\${*: -1}" ]]; then
+    echo "mapa viejo reutilizado" >&2
+    exit 1
+fi
+: > "$W/primera"
+: > "\${*: -1}"
+SH
+    chmod +x "$STUBS/ddrescue"
+    echo "clon anterior" > "$map"
+
+    run_in "$W/clone.sh" "
+        sync() { :; }
+        reread_partition_table() { :; }
+        clone_disk /dev/origenprueba /dev/destinoprueba"
+    [ "$status" -eq 0 ]
+    [ "$(grep -c '^ddrescue ' "$CALLS")" -eq 2 ]
+    [ ! -e "$map" ]
+}
+
 @test "expand-home: ensure_not_mounted rechaza un disco con particiones montadas" {
     stub lsblk 0 "/home"
     run_in "$W/expand.sh" 'ensure_not_mounted /dev/sdb'

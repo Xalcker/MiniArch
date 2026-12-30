@@ -161,6 +161,30 @@ Infraestructura:
 
 ### Corregido
 
+- Clone Hero `latest`: instalaba una PTB vieja porque los releases actuales publican
+  `Linux.x86_64-Standalone.tar` (sin comprimir) y el filtro no lo aceptaba. Ahora se
+  acepta `.tar` y se consulta `/releases/latest`. Los kioskos ya instalados conservan
+  la URL anterior en `/usr/local/bin/update-clonehero`.
+- `scripts/clone-miniarch.sh`: ya no reutiliza el mapa de ddrescue de un clon anterior
+  (podia terminar sin copiar nada), no aborta a medias cuando `e2fsck` corrige errores,
+  exige discos completos, resuelve rutas `/dev/disk/by-id` y vuelve a preguntar ante
+  una respuesta mal tecleada. `scripts/expand-home.sh` tampoco aborta con `e2fsck` 1.
+- Instaladores: el disco destino debe ser un disco completo (antes una particion pasaba
+  la validacion y fallaba despues de borrar), y usuario, hostname y zona horaria se
+  validan antes de tocar el disco.
+- `arch-chroot /mnt command -v ...` nunca funcionaba (`command` es un builtin): GRUB se
+  reinstalaba siempre, Plymouth no escalaba la imagen dentro del sistema destino y
+  `update-ca-trust` no se ejecutaba. Ahora se usa `chroot_has_command`.
+- Menu de mantenimiento: "IPs:" salia vacio (el `hostname` de Arch no tiene `-I`) y
+  "Salir a Shell" cerraba el menu si el ultimo comando del shell habia fallado.
+- Descargador de canciones (YARG y Clone Hero): conserva el ZIP si la extraccion falla.
+- WiFi del live: se omiten las redes con `\` en el nombre (antes se omitian las que
+  terminaban en `*`).
+- `update-rpcs3`: una extraccion que falla ya no deja un arbol a medias que pueda
+  reemplazar la instalacion buena.
+- `update-yarg`: en canal `stable` ya no dice "ultima version" y acepta
+  `--channel stable-latest` (la variable que sugeria no tenia efecto).
+- Particionado: se espera a udev antes de formatear.
 - Menu de mantenimiento de RPCS3 y de Rock Band 3 recompilado: la carpeta de red se
   muestra con dos barras al inicio (`\\kiosko\...`); antes salia con una sola.
 - Plymouth: el hook se agrega tambien cuando `HOOKS` usa `systemd` en lugar de
