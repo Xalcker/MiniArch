@@ -4,6 +4,8 @@ if ! declare -F run_quiet >/dev/null; then
     run_quiet() { "$@"; }
 fi
 
+RB3_RECOMP_LIB_DIR="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"
+
 # Menu, prologo del wrapper y servicio comunes a los kioscos Cage.
 if ! declare -F kiosk_wrapper_prelude >/dev/null; then
     source "${BASH_SOURCE[0]%/*}/kiosk_runtime.sh"
@@ -29,8 +31,9 @@ install_rb3_recomp_dependencies() {
     repair_chroot_ca_certificates || return 1
 
     # libx11/libxcb/wayland: el modulo grafico de ReXGlue no carga sin ellas.
+    # python y alsa-utils (aseqdump): menus de perfiles, MIDI y microfonos.
     if ! run_quiet arch-chroot /mnt pacman -S --needed --noconfirm \
-        libx11 libxcb wayland libxkbcommon alsa-plugins pipewire-alsa pulsemixer python; then
+        libx11 libxcb wayland libxkbcommon alsa-plugins alsa-utils pipewire-alsa pulsemixer python; then
         log_error "Fallo al instalar dependencias de Rock Band 3 recompilado"
         return 1
     fi
@@ -44,6 +47,10 @@ ctl.!default {
     type pipewire
 }
 EOF
+
+    # El juego busca la bateria y el teclado MIDI en el secuenciador de ALSA.
+    mkdir -p /mnt/etc/modules-load.d
+    echo snd-seq > /mnt/etc/modules-load.d/rb3-recomp-midi.conf
 }
 
 configure_rb3_recomp_dirs() {
@@ -99,6 +106,10 @@ read -r -d '' RB3_RECOMP_TOOL_TEMPLATE <<'TEMPLATE' || true
 #   version [version]   muestra o cambia la version que se abre al arrancar
 #   resolucion [valor]  muestra o cambia la resolucion: 720p, 1440p o 4k
 #   suavizado [valor]   muestra o cambia el suavizado de bordes: ninguno, fxaa o fxaa-alto
+#   jugadores           menu de jugadores y perfiles
+#   midi                menu de bateria y teclado MIDI
+#   microfonos          menu de microfonos
+#   opciones            menu de volumen y teclado de la PC
 #   jugar <version>     abre el juego
 #   listo <version>     termina con 0 si esa version se puede jugar
 #   esperar             pantalla que muestra lo que falta hasta que se pueda jugar
@@ -109,6 +120,7 @@ DATOS="${RB3_RECOMP_DATA:-__RB3_RECOMP_DATA__}"
 VERSION_INICIAL="__RB3_RECOMP_VERSION__"
 # Segundos sin cambios para dar por terminada una copia.
 REPOSO="${RB3_RECOMP_REPOSO:-20}"
+AJUSTES="${RB3_RECOMP_AJUSTES:-/usr/local/bin/rb3-recomp-ajustes}"
 BANDERA_MENU="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/rb3-recomp-menu"
 
 APP="$DATOS/app"
@@ -362,6 +374,11 @@ ajustar_video() {
     echo "${valor:-sin elegir (segun rb3.toml)}"
 }
 
+# Menus de jugadores, MIDI, microfonos y volumen. Con "argumentos", imprime lo elegido.
+ajustes() {
+    RB3_RECOMP_DATA="$DATOS" "$AJUSTES" "$1"
+}
+
 estado() {
     local version falta
 
@@ -426,7 +443,7 @@ esperar() {
 }
 
 jugar() {
-    local version="$1" falta user titulo ajuste valor
+    local version="$1" falta user titulo ajuste valor personales
     local -a args
     validar_version "$version" || return
 
@@ -463,6 +480,12 @@ jugar() {
             mapfile -t -O "${#args[@]}" args < <(opciones_de_video "$ajuste" "$valor")
         fi
     done
+    # Un problema con los ajustes personales no debe impedir jugar.
+    if ! personales="$(ajustes argumentos)"; then
+        aviso "no se pudieron leer los ajustes personales; el juego abre sin ellos"
+    elif [[ -n "$personales" ]]; then
+        mapfile -t -O "${#args[@]}" args <<< "$personales"
+    fi
     if [[ "$version" == "deluxe" ]]; then
         # Deluxe escribe sus ajustes (dx_*.dta) en la carpeta del juego: van a una
         # carpeta aparte y los archivos del juego quedan encima, en solo lectura.
@@ -512,8 +535,9 @@ case "$orden" in
         version_elegida
         ;;
     resolucion|suavizado) ajustar_video "$orden" "$@" ;;
+    jugadores|midi|microfonos|opciones) ajustes "$orden" ;;
     *)
-        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | resolucion [720p|1440p|4k] | suavizado [ninguno|fxaa|fxaa-alto] | listo <version> | jugar <version> | esperar" >&2
+        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | resolucion [720p|1440p|4k] | suavizado [ninguno|fxaa|fxaa-alto] | jugadores | midi | microfonos | opciones | listo <version> | jugar <version> | esperar" >&2
         exit 2
         ;;
 esac
@@ -531,8 +555,8 @@ fi
 exec /usr/local/bin/rb3-recomp activar --forzar
 TEMPLATE
 
-# Submenus de video del menu de mantenimiento.
-read -r -d '' RB3_RECOMP_MENU_VIDEO <<'TEMPLATE' || true
+# Submenus de ajustes del menu de mantenimiento.
+read -r -d '' RB3_RECOMP_MENU_AJUSTES <<'TEMPLATE' || true
 # Uso: elegir_video <ajuste> <titulo> <nota> <valor> <etiqueta> [<valor> <etiqueta>...]
 elegir_video() {
     local ajuste="$1" titulo="$2" nota="$3" eleccion i
@@ -563,10 +587,14 @@ elegir_video() {
     fi
     pause_menu
 }
+
+abrir_ajustes() {
+    /usr/local/bin/rb3-recomp "$1" || pause_menu
+}
 TEMPLATE
 
 RB3_RECOMP_MENU_TEMPLATE="$(kiosk_menu_script "Rock Band 3" "Volver al juego" "Activar la version copiada en nuevo/" /usr/local/bin/update-rb3-recomp \
-    --setup "$RB3_RECOMP_MENU_VIDEO" \
+    --setup "$RB3_RECOMP_MENU_AJUSTES" \
     --ip-extra '    echo "Carpeta por red: \\$(show_hostname)\RB3-Recomp"' \
     --extra-label "Jugar Rock Band 3 (Vanilla)" \
     --extra-code '            /usr/local/bin/rb3-recomp version vanilla >/dev/null
@@ -582,6 +610,14 @@ RB3_RECOMP_MENU_TEMPLATE="$(kiosk_menu_script "Rock Band 3" "Volver al juego" "A
     --extra-code '            elegir_video suavizado "Suavizado de bordes" \
                 "FXAA suaviza los bordes; el alto lo hace con mas calidad." \
                 ninguno "Ninguno" fxaa "FXAA" fxaa-alto "FXAA alto"' \
+    --extra-label "Jugadores y perfiles" \
+    --extra-code '            abrir_ajustes jugadores' \
+    --extra-label "Instrumentos MIDI" \
+    --extra-code '            abrir_ajustes midi' \
+    --extra-label "Microfonos" \
+    --extra-code '            abrir_ajustes microfonos' \
+    --extra-label "Volumen del juego y teclado de la PC" \
+    --extra-code '            abrir_ajustes opciones' \
     --extra-label "Ver que esta listo y que falta" \
     --extra-code '            clear
             /usr/local/bin/rb3-recomp estado || true
@@ -676,9 +712,15 @@ install_rb3_recomp_template() {
 }
 
 install_rb3_recomp_scripts() {
+    local ajustes="$RB3_RECOMP_LIB_DIR/rb3_recomp_ajustes.py"
+
     log "Instalando rb3-recomp, menu de mantenimiento y wrapper /usr/local/bin/run-rb3-recomp.sh"
 
     install_rb3_recomp_template "$RB3_RECOMP_TOOL_TEMPLATE" /mnt/usr/local/bin/rb3-recomp || return 1
+    if ! install -m 755 "$ajustes" /mnt/usr/local/bin/rb3-recomp-ajustes; then
+        log_error "No se pudo instalar $ajustes"
+        return 1
+    fi
     install_rb3_recomp_template "$RB3_RECOMP_UPDATE_TEMPLATE" /mnt/usr/local/bin/update-rb3-recomp || return 1
     install_rb3_recomp_template "$RB3_RECOMP_MENU_TEMPLATE" /mnt/usr/local/bin/kiosk-menu.sh || return 1
     install_rb3_recomp_template "$RB3_RECOMP_WRAPPER_TEMPLATE" /mnt/usr/local/bin/run-rb3-recomp.sh

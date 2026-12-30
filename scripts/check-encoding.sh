@@ -46,7 +46,7 @@ while IFS= read -r -d '' file; do
     fi
 done < <(find "$ROOT" \
     \( -path '*/.git' -o -path '*/node_modules' \) -prune -o \
-    -type f \( -name '*.sh' -o -name '*.bats' -o -name '*.md' -o -name '*.example' -o -name '*.yml' \) \
+    -type f \( -name '*.sh' -o -name '*.bats' -o -name '*.md' -o -name '*.example' -o -name '*.yml' -o -name '*.py' \) \
     -print0)
 
 if [[ $problems -gt 0 ]]; then
