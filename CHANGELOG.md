@@ -155,6 +155,9 @@ Infraestructura:
 
 ### Corregido
 
+- Plymouth: el hook se agrega tambien cuando `HOOKS` usa `systemd` en lugar de
+  `udev`, y el tema se activa antes de regenerar el initramfs. Antes la imagen
+  no entraba en el initramfs y solo se veia un instante al final del arranque.
 - `update-rpcs3`: ya no muestra "Failed to utilize FUSE during startup" del runtime
   del AppImage; la extraccion sin FUSE posterior es el camino normal y ese aviso
   parecia un fallo de la actualizacion.

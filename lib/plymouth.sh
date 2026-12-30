@@ -15,6 +15,7 @@ fi
 # - install_plymouth(): Instala paquetes de Plymouth
 # - create_custom_theme(): Crea un tema personalizado de Plymouth
 # - select_plymouth_image(): Elige asset Plymouth por juego/resolucion
+# - add_plymouth_hook(): Agrega el hook plymouth a mkinitcpio.conf
 # - configure_plymouth(): Configura Plymouth en initramfs y GRUB
 ################################################################################
 
@@ -199,13 +200,47 @@ select_plymouth_image() {
 }
 
 ################################################################################
+# add_plymouth_hook()
+#
+# Agrega el hook plymouth a la linea HOOKS de mkinitcpio.conf: despues de kms
+# si existe, o despues de udev o systemd (Arch usa uno u otro segun la version
+# de mkinitcpio). No toca los comentarios ni lo agrega dos veces.
+#
+# Arguments:
+#   $1 - Ruta de mkinitcpio.conf
+#
+# Returns:
+#   0 - Si la linea HOOKS incluye plymouth al terminar
+#   1 - Si no se pudo agregar
+################################################################################
+add_plymouth_hook() {
+    local config="$1"
+
+    if grep -Eq '^HOOKS=.*\bplymouth\b' "$config"; then
+        log "El hook de Plymouth ya está presente en mkinitcpio.conf"
+        return 0
+    fi
+
+    if grep -Eq '^HOOKS=.*\bkms\b' "$config"; then
+        sed -i -E '/^HOOKS=/s/\bkms\b/& plymouth/' "$config"
+    else
+        sed -i -E '/^HOOKS=/s/\b(udev|systemd)\b/& plymouth/' "$config"
+    fi
+
+    if ! grep -Eq '^HOOKS=.*\bplymouth\b' "$config"; then
+        log_error "No se pudo agregar el hook de Plymouth a $config"
+        return 1
+    fi
+}
+
+################################################################################
 # configure_plymouth()
 #
 # Configura Plymouth para usar el tema personalizado:
 # - Copia y escala la imagen proporcionada a la resolucion destino
 # - Actualiza /etc/mkinitcpio.conf para agregar el hook de Plymouth
-# - Regenera el initramfs
 # - Activa el tema personalizado
+# - Regenera el initramfs, que guarda una copia del tema activo
 # - Actualiza GRUB para agregar "splash" al kernel
 #
 # Arguments:
@@ -318,12 +353,17 @@ configure_plymouth() {
     # No se fuerzan modulos graficos en MODULES; mkinitcpio autodetect/kms
     # maneja esto mejor en kernels actuales y evita fallos por modulos ausentes.
     
-    # Agregar plymouth hook después de udev de forma más robusta
-    if grep -q "plymouth" /mnt/etc/mkinitcpio.conf; then
-        log "El hook de Plymouth ya está presente en mkinitcpio.conf"
-    else
-        # Intentar insertar después de udev
-        sed -i 's/\budev\b/& plymouth/' /mnt/etc/mkinitcpio.conf
+    if ! add_plymouth_hook /mnt/etc/mkinitcpio.conf; then
+        cp /mnt/etc/mkinitcpio.conf.backup /mnt/etc/mkinitcpio.conf
+        return 1
+    fi
+    
+    log "Activando tema de Plymouth: $theme_name"
+    
+    # Va antes de mkinitcpio: el initramfs guarda el tema activo en ese momento.
+    if ! run_quiet arch-chroot /mnt plymouth-set-default-theme "$theme_name"; then
+        log_error "Fallo al activar tema de Plymouth"
+        return 1
     fi
     
     log "Regenerando initramfs con mkinitcpio"
@@ -332,14 +372,6 @@ configure_plymouth() {
     if ! run_quiet arch-chroot /mnt mkinitcpio -P; then
         log_error "Fallo al regenerar initramfs"
         cp /mnt/etc/mkinitcpio.conf.backup /mnt/etc/mkinitcpio.conf
-        return 1
-    fi
-    
-    log "Activando tema de Plymouth: $theme_name"
-    
-    # Activar el tema personalizado
-    if ! run_quiet arch-chroot /mnt plymouth-set-default-theme "$theme_name"; then
-        log_error "Fallo al activar tema de Plymouth"
         return 1
     fi
     

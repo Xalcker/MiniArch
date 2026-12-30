@@ -321,21 +321,63 @@ EOF
     rm -rf "$temp_dir"
 }
 
-@test "configure_plymouth: agrega el hook plymouth despues de udev sin forzar modulos graficos" {
-    local temp_mkinitcpio sed_line
-    temp_mkinitcpio=$(mktemp)
-    echo 'MODULES=()' > "$temp_mkinitcpio"
-    echo 'HOOKS=(base udev autodetect modconf block filesystems keyboard fsck)' >> "$temp_mkinitcpio"
+@test "add_plymouth_hook: agrega plymouth despues de udev sin forzar modulos graficos" {
+    local config="$BATS_TEST_TMPDIR/mkinitcpio.conf"
+    printf '%s\n' '#    HOOKS=(base udev)' 'MODULES=()' \
+        'HOOKS=(base udev autodetect modconf block filesystems keyboard fsck)' > "$config"
 
-    # Se ejecuta la linea real de lib/plymouth.sh apuntando al archivo temporal.
-    sed_line=$(grep -F "plymouth/' /mnt/etc/mkinitcpio.conf" lib/plymouth.sh | head -1)
-    [ -n "$sed_line" ]
-    eval "${sed_line//\/mnt\/etc\/mkinitcpio.conf/$temp_mkinitcpio}"
+    add_plymouth_hook "$config"
 
-    grep -q "udev plymouth" "$temp_mkinitcpio"
-    grep -q '^MODULES=()$' "$temp_mkinitcpio"
+    grep -qxF 'HOOKS=(base udev plymouth autodetect modconf block filesystems keyboard fsck)' "$config"
+    grep -qxF 'MODULES=()' "$config"
+    grep -qxF '#    HOOKS=(base udev)' "$config"
+}
 
-    rm -f "$temp_mkinitcpio"
+@test "add_plymouth_hook: con systemd agrega plymouth despues de kms" {
+    local config="$BATS_TEST_TMPDIR/mkinitcpio.conf"
+    printf '%s\n' '# plymouth en un comentario no cuenta' \
+        'HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck)' > "$config"
+
+    add_plymouth_hook "$config"
+
+    grep -qxF 'HOOKS=(base systemd autodetect microcode modconf kms plymouth keyboard sd-vconsole block filesystems fsck)' "$config"
+}
+
+@test "add_plymouth_hook: con systemd y sin kms agrega plymouth despues de systemd" {
+    local config="$BATS_TEST_TMPDIR/mkinitcpio.conf"
+    echo 'HOOKS=(base systemd autodetect block filesystems fsck)' > "$config"
+
+    add_plymouth_hook "$config"
+
+    grep -qxF 'HOOKS=(base systemd plymouth autodetect block filesystems fsck)' "$config"
+}
+
+@test "add_plymouth_hook: no agrega el hook dos veces" {
+    local config="$BATS_TEST_TMPDIR/mkinitcpio.conf"
+    echo 'HOOKS=(base systemd kms block)' > "$config"
+
+    add_plymouth_hook "$config"
+    add_plymouth_hook "$config"
+
+    grep -qxF 'HOOKS=(base systemd kms plymouth block)' "$config"
+}
+
+@test "add_plymouth_hook: falla si no encuentra donde agregarlo" {
+    local config="$BATS_TEST_TMPDIR/mkinitcpio.conf"
+    echo 'HOOKS=(base block)' > "$config"
+
+    run add_plymouth_hook "$config"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"ERROR"* ]]
+}
+
+@test "configure_plymouth: activa el tema antes de regenerar el initramfs" {
+    local tema initramfs
+    tema=$(grep -nF 'arch-chroot /mnt plymouth-set-default-theme' lib/plymouth.sh | cut -d: -f1)
+    initramfs=$(grep -nF 'arch-chroot /mnt mkinitcpio -P' lib/plymouth.sh | cut -d: -f1)
+    [ -n "$tema" ]
+    [ -n "$initramfs" ]
+    [ "$tema" -lt "$initramfs" ]
 }
 
 @test "configure_plymouth: agrega 'splash' a GRUB_CMDLINE_LINUX_DEFAULT" {
@@ -622,7 +664,7 @@ EOF
     grep -q "qxl" "$temp_mkinitcpio"
 
     # 2. Verificar que plymouth se agrega a HOOKS después de udev
-    sed -i 's/\budev\b/& plymouth/' "$temp_mkinitcpio"
+    add_plymouth_hook "$temp_mkinitcpio"
     grep -q "udev plymouth" "$temp_mkinitcpio"
     
     # 3. Verificar que splash se agrega a GRUB_CMDLINE_LINUX_DEFAULT si no está
