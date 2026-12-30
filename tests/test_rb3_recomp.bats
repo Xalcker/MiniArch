@@ -337,6 +337,68 @@ poner_juego() {
     [ "$("$T" suavizado)" = fxaa-alto ]
 }
 
+@test "fsr llega al juego solo si se eligio y manda en los dos sentidos" {
+    poner_juego
+    poner_programa v1
+    "$T" activar
+    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
+    echo present_fsr > "$W/datos/app/librexgpu-xenos-vulkan.so"
+
+    run "$T" jugar vanilla
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"present_fsr"* ]]
+
+    [ "$("$T" fsr si)" = si ]
+    run "$T" jugar vanilla
+    [[ "$output" == *"--gpu.xenos.present_fsr=true"* ]]
+    "$T" estado | grep -q "FSR: *si"
+
+    [ "$("$T" fsr no)" = no ]
+    run "$T" jugar deluxe
+    [[ "$output" == *"--gpu.xenos.present_fsr=false"* ]]
+
+    run "$T" fsr quizas
+    [ "$status" -eq 2 ]
+    [ "$("$T" fsr)" = no ]
+}
+
+@test "fsr no se ofrece si el programa activo no lo incluye" {
+    poner_juego
+    poner_programa v1
+    "$T" activar
+    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
+    echo sin-soporte > "$W/datos/app/librexgpu-xenos-vulkan.so"
+
+    run "$T" fsr si
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"actualizar el programa"* ]]
+    [ ! -e "$W/datos/fsr" ]
+    "$T" estado | grep -q "FSR: *hace falta actualizar"
+
+    # Lo elegido antes de revertir el programa no se le pasa al que no lo admite.
+    echo si > "$W/datos/fsr"
+    run "$T" jugar vanilla
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"present_fsr"* ]]
+}
+
+@test "el menu cambia FSR o avisa que hay que actualizar" {
+    local menu="$W/bin/kiosk-menu.sh" f
+    install_rb3_recomp_template "${RB3_RECOMP_MENU_TEMPLATE//\/usr\/local\/bin\/rb3-recomp/$T}" "$menu"
+    f="$(grep -oE '^[0-9]+\) Cambiar FSR' "$menu" | cut -d')' -f1)"
+    export TERM=xterm
+
+    # Sin soporte solo muestra el aviso y una pausa.
+    printf '%s\n' "$f" "" 5 | "$menu" > "$W/salida" 2>&1
+    grep -q "actualizar el programa" "$W/salida"
+    [ ! -e "$W/datos/fsr" ]
+
+    mkdir -p "$W/datos/app"
+    echo present_fsr > "$W/datos/app/librexgpu-xenos-vulkan.so"
+    printf '%s\n' "$f" 2 "" 5 | "$menu"
+    [ "$("$T" fsr)" = si ]
+}
+
 @test "los ajustes personales llegan al juego completos y antes que los de la linea de ordenes" {
     poner_juego
     poner_programa v1
