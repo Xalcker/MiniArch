@@ -852,6 +852,8 @@ Variables de Cage/YARG:
 - `ROOT_PASSWORD`: password de root. Cage lo exige con valor real.
 - `KIOSK_HOSTNAME`: hostname. Por defecto `minikiosk` (YARG y foot),
   `miniclonehero` (Clone Hero), `minirpcs3` (RPCS3) o `minirb3` (RB3 recompilado).
+- Las variables de si/no aceptan `true`/`false` y tambien `yes`/`no`, `si`/`no` y
+  `1`/`0`, sin distinguir mayusculas. Otro valor detiene el instalador con un mensaje.
 - `INSTALL_NVIDIA`: `true`, `false` o vacio para preguntar. Instala `nvidia-open`
   y `nvidia-utils`, que **solo soportan GPU Turing o mas nuevas** (GTX 16xx,
   RTX 20xx en adelante). Ver "NVIDIA y tarjetas anteriores a Turing".

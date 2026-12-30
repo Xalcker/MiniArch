@@ -220,6 +220,50 @@ prompt_bool() {
     esac
 }
 
+# Variables booleanas que los instaladores leen del .env o del entorno. El codigo
+# las compara contra "true" o "false" exactos: sin normalizar, "yes", "True" o "1"
+# contaban como false sin aviso (y SAMBA_GUEST=yes abria el share a invitados).
+ENV_BOOL_SETTINGS=(
+    VERBOSE_INSTALL REQUIRE_ROOT_PASSWORD ALLOW_INSECURE_DEFAULT_PASSWORD
+    ENABLE_SSH ENABLE_PLYMOUTH COPY_LIVE_WIFI ZRAM_ENABLED SAMBA_GUEST
+    INSTALL_NVIDIA NVIDIA_SKIP_GPU_CHECK
+    YARG_FORCE_SOFTWARE_RENDER YARG_FORCE_WAYLAND YARG_EXIT_HOTKEY
+    CLONEHERO_FORCE_SOFTWARE_RENDER CLONEHERO_EXIT_HOTKEY
+    RPCS3_DOWNLOAD_FIRMWARE RB3DX_DOWNLOAD RB3DX_DOWNLOAD_CONFIGS RPCS3_MIDI_DRUMS
+    RPCS3_PAD_CONFIG RPCS3_PAD_AUTO RPCS3_EXIT_HOTKEY RPCS3_PERF_OVERLAY
+    RB3_RECOMP_EXIT_HOTKEY
+)
+
+# Deja en "true" o "false" cada variable booleana definida (las vacias o sin definir
+# no se tocan: conservan su valor por defecto). Devuelve 1 ante un valor que no es
+# booleano. Sin argumentos revisa ENV_BOOL_SETTINGS.
+# Uso: normalize_bool_settings [NOMBRE...]
+normalize_bool_settings() {
+    local name value status=0
+    local -a names=("$@")
+
+    (( ${#names[@]} > 0 )) || names=("${ENV_BOOL_SETTINGS[@]}")
+
+    for name in "${names[@]}"; do
+        value="${!name-}"
+        [[ -n "$value" ]] || continue
+        case "${value,,}" in
+            s|si|sí|y|yes|true|1)
+                printf -v "$name" "%s" "true"
+                ;;
+            n|no|false|0)
+                printf -v "$name" "%s" "false"
+                ;;
+            *)
+                log_error "$name invalido: $value. Use true o false."
+                status=1
+                ;;
+        esac
+    done
+
+    return "$status"
+}
+
 prompt_password() {
     local var_name="$1"
     local label="$2"
