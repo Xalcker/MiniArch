@@ -11,13 +11,13 @@ con RPCS3, cuyo juego y cache de shaders ocupan mucho de `/home`.
 ## Requisitos
 
 - ISO live de Arch Linux.
-- Disco origen conectado o una imagen existente.
+- Disco origen conectado.
 - Disco destino conectado.
 - El disco destino debe ser igual o mayor que el origen.
 - `gptfdisk` para `sgdisk`.
 - `e2fsprogs` para `e2fsck`, `tune2fs` y `resize2fs`.
 - `dosfstools` para regenerar la particion EFI si cambias su UUID.
-- `arch-install-scripts` para `genfstab`.
+- `arch-install-scripts` para `arch-chroot` (regenerar GRUB en el clon).
 - `parted` para expandir `/home`.
 - `ddrescue` opcional; si no existe, el script usa `dd`.
 
@@ -139,14 +139,30 @@ e2fsck -f /dev/sdb4
 tune2fs -U random /dev/sdb4
 ```
 
-Luego monta root, boot y home del clon y regenera `fstab`:
+Luego monta root, boot y home del clon y regenera `fstab` y GRUB. Sin regenerar
+GRUB, `grub.cfg` conserva el UUID viejo de root y el clon no arranca:
 
 ```bash
 mount /dev/sdb2 /mnt
 mount /dev/sdb1 /mnt/boot
 mount /dev/sdb4 /mnt/home
 genfstab -U /mnt > /mnt/etc/fstab
+arch-chroot /mnt grub-mkconfig -o /boot/grub/grub.cfg
 umount -R /mnt
+```
+
+## Identidad del Clon
+
+Un clon sale con el mismo hostname, `machine-id` y llaves de host SSH que el
+original. Dos kioskos asi en la misma red chocan: mismo nombre `.local`, mismo
+nombre del share y aviso de llave cambiada al entrar por SSH. El script pregunta
+si quieres darle identidad propia (hostname nuevo, `machine-id` nuevo y llaves SSH
+que se generan en el primer arranque). A mano, con el clon montado en `/mnt`:
+
+```bash
+echo minikiosk2 > /mnt/etc/hostname
+uuidgen | tr -d '-' > /mnt/etc/machine-id
+rm -f /mnt/etc/ssh/ssh_host_*
 ```
 
 ## Finalizar

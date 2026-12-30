@@ -166,6 +166,10 @@ Infraestructura:
 
 ### Corregido
 
+- `scripts/clone-miniarch.sh`: si falla o se interrumpe, desmonta lo que habia montado
+  y, si la particion EFI quedo vacia a medio cambio de UUID, avisa donde esta su
+  respaldo. Ofrece dar identidad propia al clon (hostname, `machine-id` y llaves SSH).
+  `CLONING.md`: la seccion manual ahora regenera GRUB.
 - Clone Hero `latest`: instalaba una PTB vieja porque los releases actuales publican
   `Linux.x86_64-Standalone.tar` (sin comprimir) y el filtro no lo aceptaba. Ahora se
   acepta `.tar` y se consulta `/releases/latest`. Los kioskos ya instalados conservan
