@@ -1239,6 +1239,11 @@ instalador debe continuar sin pantalla personalizada.
 Si ImageMagick no esta disponible, el instalador intenta copiar el PNG sin
 redimensionarlo en vez de fallar por el escalado.
 
+La imagen se mantiene hasta que Cage dibuja gracias a dos ajustes en
+`/etc/systemd/system`: `cage-kiosk.service.d/20-plymouth.conf` y
+`plymouth-quit.service.d/kiosko.conf`. Si dan problemas en tu equipo, borralos,
+ejecuta `sudo systemctl daemon-reload` y reinicia.
+
 ### Cage no arranca YARG
 
 ```bash

@@ -16,6 +16,7 @@ fi
 # - create_custom_theme(): Crea un tema personalizado de Plymouth
 # - select_plymouth_image(): Elige asset Plymouth por juego/resolucion
 # - add_plymouth_hook(): Agrega el hook plymouth a mkinitcpio.conf
+# - configure_plymouth_handoff(): Mantiene la imagen hasta que Cage dibuja
 # - configure_plymouth(): Configura Plymouth en initramfs y GRUB
 ################################################################################
 
@@ -234,12 +235,70 @@ add_plymouth_hook() {
 }
 
 ################################################################################
+# configure_plymouth_handoff()
+#
+# Mantiene la imagen de Plymouth en pantalla hasta que Cage dibuja:
+# - Plymouth usa simpledrm, sin esperar al controlador de la tarjeta de video.
+# - cage-kiosk.service no reinicia tty1 al arrancar, porque eso borra la imagen;
+#   Plymouth suelta la pantalla (deactivate) pero sigue abierto.
+# - plymouth-quit.service cierra Plymouth cuando Cage ya dibuja, o a los 12 s si
+#   el kiosko no arranca.
+#
+# Debe ejecutarse antes de mkinitcpio: el initramfs incluye plymouthd.conf.
+#
+# Arguments:
+#   $1 - Raiz del sistema instalado (ej: /mnt)
+#
+# Returns:
+#   0 - Si se escribieron los archivos
+#   1 - Si hubo un error al escribirlos
+################################################################################
+configure_plymouth_handoff() {
+    local root="$1"
+    local config="$root/etc/plymouth/plymouthd.conf"
+    local units="$root/etc/systemd/system"
+
+    log "Configurando el relevo de Plymouth a Cage"
+
+    mkdir -p "$root/etc/plymouth" "$units/cage-kiosk.service.d" \
+        "$units/plymouth-quit.service.d" || return 1
+
+    if ! grep -qs '^\[Daemon\]' "$config"; then
+        printf '[Daemon]\nUseSimpledrm=1\n' >> "$config" || return 1
+    elif ! grep -q '^UseSimpledrm=' "$config"; then
+        sed -i '0,/^\[Daemon\]/s//&\nUseSimpledrm=1/' "$config" || return 1
+    fi
+
+    cat > "$units/cage-kiosk.service.d/20-plymouth.conf" << 'EOF' || return 1
+# La consola no se reinicia al arrancar, porque eso borra la imagen de Plymouth.
+# Plymouth suelta la pantalla sin cerrarse: su imagen sigue hasta que Cage dibuja.
+[Service]
+TTYReset=no
+TTYVHangup=no
+TTYVTDisallocate=no
+ExecStartPre=+-/usr/bin/plymouth deactivate
+EOF
+
+    cat > "$units/plymouth-quit.service.d/kiosko.conf" << 'EOF' || return 1
+# Plymouth se cierra cuando Cage ya dibuja, o a los 12 s si el kiosko no arranca.
+[Unit]
+After=cage-kiosk.service
+
+[Service]
+ExecStartPre=-/bin/sh -c 'for i in $(seq 40); do pgrep -x cage >/dev/null && break; sleep 0.25; done; sleep 2'
+ExecStart=
+ExecStart=-/usr/bin/plymouth quit --retain-splash
+EOF
+}
+
+################################################################################
 # configure_plymouth()
 #
 # Configura Plymouth para usar el tema personalizado:
 # - Copia y escala la imagen proporcionada a la resolucion destino
 # - Actualiza /etc/mkinitcpio.conf para agregar el hook de Plymouth
 # - Activa el tema personalizado
+# - Mantiene la imagen en pantalla hasta que Cage dibuja
 # - Regenera el initramfs, que guarda una copia del tema activo
 # - Actualiza GRUB para agregar "splash" al kernel
 #
@@ -366,6 +425,10 @@ configure_plymouth() {
         return 1
     fi
     
+    if ! configure_plymouth_handoff /mnt; then
+        log "Advertencia: no se pudo configurar el relevo de Plymouth a Cage; la imagen puede cortarse antes."
+    fi
+
     log "Regenerando initramfs con mkinitcpio"
     
     # Regenerar initramfs

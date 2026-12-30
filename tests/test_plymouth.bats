@@ -380,6 +380,54 @@ EOF
     [ "$tema" -lt "$initramfs" ]
 }
 
+@test "configure_plymouth_handoff: conserva el tema y activa simpledrm una sola vez" {
+    local root="$BATS_TEST_TMPDIR/raiz"
+    mkdir -p "$root/etc/plymouth"
+    printf '%s\n' '[Daemon]' 'Theme=arch-cage' '#[Daemon]' > "$root/etc/plymouth/plymouthd.conf"
+
+    configure_plymouth_handoff "$root"
+    configure_plymouth_handoff "$root"
+
+    run cat "$root/etc/plymouth/plymouthd.conf"
+    [ "$output" = $'[Daemon]\nUseSimpledrm=1\nTheme=arch-cage\n#[Daemon]' ]
+}
+
+@test "configure_plymouth_handoff: crea plymouthd.conf si no existe" {
+    local root="$BATS_TEST_TMPDIR/raiz"
+
+    configure_plymouth_handoff "$root"
+
+    run cat "$root/etc/plymouth/plymouthd.conf"
+    [ "$output" = $'[Daemon]\nUseSimpledrm=1' ]
+}
+
+@test "configure_plymouth_handoff: cage-kiosk no borra la consola y Plymouth se cierra despues" {
+    local root="$BATS_TEST_TMPDIR/raiz" cage quit
+    configure_plymouth_handoff "$root"
+    cage="$root/etc/systemd/system/cage-kiosk.service.d/20-plymouth.conf"
+    quit="$root/etc/systemd/system/plymouth-quit.service.d/kiosko.conf"
+
+    grep -qxF 'TTYReset=no' "$cage"
+    grep -qxF 'TTYVHangup=no' "$cage"
+    grep -qxF 'TTYVTDisallocate=no' "$cage"
+    grep -qxF 'ExecStartPre=+-/usr/bin/plymouth deactivate' "$cage"
+
+    grep -qxF 'After=cage-kiosk.service' "$quit"
+    grep -qxF 'ExecStart=' "$quit"
+    grep -qxF 'ExecStart=-/usr/bin/plymouth quit --retain-splash' "$quit"
+    # Las variables las expande sh en el kiosko, no el instalador.
+    grep -qF 'in $(seq 40); do pgrep -x cage' "$quit"
+}
+
+@test "configure_plymouth: prepara el relevo despues del tema y antes del initramfs" {
+    local tema relevo initramfs
+    tema=$(grep -nF 'arch-chroot /mnt plymouth-set-default-theme' lib/plymouth.sh | cut -d: -f1)
+    relevo=$(grep -nF 'configure_plymouth_handoff /mnt' lib/plymouth.sh | cut -d: -f1)
+    initramfs=$(grep -nF 'arch-chroot /mnt mkinitcpio -P' lib/plymouth.sh | cut -d: -f1)
+    [ "$tema" -lt "$relevo" ]
+    [ "$relevo" -lt "$initramfs" ]
+}
+
 @test "configure_plymouth: agrega 'splash' a GRUB_CMDLINE_LINUX_DEFAULT" {
     # Crear archivo temporal de grub
     local temp_grub=$(mktemp)
