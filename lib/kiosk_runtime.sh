@@ -142,6 +142,16 @@ EOF_CPUPOWER_SERVICE
         log_error "Fallo al habilitar cpupower.service"
         return 1
     fi
+
+    enable_periodic_trim
+}
+
+# TRIM semanal (fstrim.timer, de util-linux) para SSD y NVMe; en discos que no lo
+# soportan no hace nada. Si no se puede habilitar solo se avisa.
+enable_periodic_trim() {
+    if ! run_quiet arch-chroot /mnt systemctl enable fstrim.timer; then
+        log "Aviso: no se pudo habilitar fstrim.timer; el SSD no recibira TRIM periodico"
+    fi
 }
 
 # Valida ZRAM_ENABLED (true/false) y ZRAM_MAX_MB (numero >= 256).
@@ -837,6 +847,8 @@ install_kiosk_menu() {
 }
 
 # Imprime la unidad systemd de cage-kiosk.service.
+# No espera a network-online.target: ninguna app necesita red para abrir y con WiFi
+# esa espera retrasaba el arranque varios segundos (medido: 5.6 s).
 # Uso: kiosk_service_unit <descripcion> <wrapper> <usuario> <uid> [lineas-[Service]-extra]
 kiosk_service_unit() {
     local description="$1" wrapper="$2" user="$3" uid="$4" extra="${5:-}"
@@ -844,8 +856,7 @@ kiosk_service_unit() {
     cat << EOF
 [Unit]
 Description=$description
-After=systemd-user-sessions.service network-online.target
-Wants=network-online.target
+After=systemd-user-sessions.service
 Conflicts=getty@tty1.service
 
 [Service]

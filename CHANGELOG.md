@@ -106,6 +106,11 @@ Infraestructura:
 
 ### Cambiado
 
+- `cage-kiosk.service` ya no espera a `network-online.target`: la app abre sin esperar a
+  la red (con WiFi eran unos 5 segundos mas de arranque).
+- Se instalan `amd-ucode` e `intel-ucode`: el hook `microcode` del initramfs estaba
+  activo pero sin paquete, asi que la CPU arrancaba con el microcodigo del firmware.
+- Se habilita `fstrim.timer` (TRIM semanal para SSD y NVMe).
 - Wrapper, menu de mantenimiento y `cage-kiosk.service` de YARG, Clone Hero y
   RPCS3 unificados en `lib/kiosk_runtime.sh` (#28): antes eran tres copias casi
   identicas. El wrapper de YARG ahora tambien fija `HOME`, y el

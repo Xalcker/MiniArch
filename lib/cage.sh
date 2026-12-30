@@ -6,9 +6,12 @@ fi
 
 # Cage/Wayland helpers for install-cage-yarg.sh.
 
+# Se instalan los dos microcodigos (AMD e Intel): el hook microcode de mkinitcpio
+# solo incluye el de la CPU presente, y asi un disco clonado sirve en otro equipo.
 install_cage_base_system() {
     local packages=(
         base linux linux-firmware linux-headers
+        amd-ucode intel-ucode
         sudo nano curl wget unzip git dbus file
         networkmanager grub efibootmgr samba cpupower inetutils
         mesa wayland xorg-xwayland cage foot
