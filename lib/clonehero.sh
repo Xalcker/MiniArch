@@ -613,7 +613,7 @@ install_clonehero_cage_wrapper() {
     install_kiosk_menu "Clone Hero" "Volver a Clone Hero" "Actualizar Clone Hero" "/usr/local/bin/update-clonehero"
 
     {
-        kiosk_wrapper_prelude "run-clonehero" "/home/$KIOSK_USER" "${CLONEHERO_FORCE_SOFTWARE_RENDER:-false}" "${CLONEHERO_AUDIO_VOLUME-}" "${CLONEHERO_PIPEWIRE_QUANTUM-}"
+        kiosk_wrapper_prelude "run-clonehero" "/home/$KIOSK_USER" "${CLONEHERO_FORCE_SOFTWARE_RENDER:-false}" "${CLONEHERO_AUDIO_VOLUME-}" "${CLONEHERO_PIPEWIRE_QUANTUM-}" "${CURSOR_HIDE_SECONDS:-3}"
         cat <<'WRAPPER'
 
 CLONEHERO_SCREEN_WIDTH="__CLONEHERO_SCREEN_WIDTH__"
@@ -647,7 +647,7 @@ while true; do
     if [[ -n "$CLONEHERO_BIN" ]]; then
         echo "Iniciando Clone Hero: $CLONEHERO_BIN" >&2
         build_clonehero_args
-        /usr/bin/cage -- "$CLONEHERO_BIN" "${CLONEHERO_ARGS[@]}" || \
+        run_in_cage "$CLONEHERO_BIN" "${CLONEHERO_ARGS[@]}" || \
             echo "Aviso: Clone Hero/Cage termino con codigo $?" >&2
     else
         echo "No se encontro Clone Hero en /opt/CloneHero; abriendo menu de mantenimiento." >&2
@@ -666,7 +666,7 @@ while true; do
     esac
 
     echo "run-clonehero: abriendo menu de mantenimiento" >&2
-    /usr/bin/cage -- /usr/bin/foot /usr/local/bin/kiosk-menu.sh || \
+    /usr/bin/cage -- /usr/bin/foot -o mouse.hide-when-typing=yes /usr/local/bin/kiosk-menu.sh || \
         echo "Aviso: menu de mantenimiento termino con codigo $?" >&2
 done
 WRAPPER

@@ -1108,11 +1108,11 @@ while true; do
 
         if [[ "$open_gui" == "true" ]]; then
             echo "Iniciando RPCS3 (GUI): $RPCS3_BIN" >&2
-            /usr/bin/cage -- "$RPCS3_BIN" || \
+            run_in_cage "$RPCS3_BIN" || \
                 echo "Aviso: RPCS3/Cage termino con codigo $?" >&2
         else
             echo "Iniciando juego: $GAME" >&2
-            /usr/bin/cage -- "$RPCS3_BIN" --no-gui "$GAME" || \
+            run_in_cage "$RPCS3_BIN" --no-gui "$GAME" || \
                 echo "Aviso: RPCS3/Cage termino con codigo $?" >&2
         fi
     fi
@@ -1130,13 +1130,13 @@ while true; do
     esac
 
     echo "run-rpcs3: abriendo menu de mantenimiento" >&2
-    /usr/bin/cage -- /usr/bin/foot /usr/local/bin/kiosk-menu.sh || \
+    /usr/bin/cage -- /usr/bin/foot -o mouse.hide-when-typing=yes /usr/local/bin/kiosk-menu.sh || \
         echo "Aviso: menu de mantenimiento termino con codigo $?" >&2
 done
 TEMPLATE
 
 # El prologo (entorno, DBus, PipeWire) es comun a los tres kioscos.
-RPCS3_WRAPPER_TEMPLATE="$(kiosk_wrapper_prelude run-rpcs3 __RPCS3_HOME__ false __RPCS3_AUDIO_VOLUME__ __RPCS3_PIPEWIRE_QUANTUM__)"
+RPCS3_WRAPPER_TEMPLATE="$(kiosk_wrapper_prelude run-rpcs3 __RPCS3_HOME__ false __RPCS3_AUDIO_VOLUME__ __RPCS3_PIPEWIRE_QUANTUM__ __CURSOR_HIDE_SECONDS__)"
 RPCS3_WRAPPER_TEMPLATE+=$'\n\n'"$RPCS3_WRAPPER_BODY"
 
 install_rpcs3_update_script() {
@@ -1252,6 +1252,23 @@ EOF_CONF
     run_quiet arch-chroot /mnt chown -R "$KIOSK_USER:$KIOSK_USER" "/home/$KIOSK_USER/.config"
 }
 
+# Oculta el cursor quieto con el ajuste propio de RPCS3. Qt puede abrir la ventana
+# del juego en Wayland nativo, donde el unclutter de run_in_cage no actua. No se
+# pisa una configuracion existente de la GUI.
+install_rpcs3_cursor_config() {
+    local seconds="${CURSOR_HIDE_SECONDS:-3}"
+    local dir="/mnt/home/$KIOSK_USER/.config/rpcs3/GuiConfigs"
+
+    [[ "$seconds" != "0" ]] || return 0
+    [[ ! -e "$dir/CurrentSettings.ini" ]] || return 0
+
+    log "Configurando RPCS3 para ocultar el cursor tras $seconds s sin moverse"
+    mkdir -p "$dir"
+    printf '[GSFrame]\nhideMouseOnIdle=true\nhideMouseOnIdleTime=%s\n' "$((seconds * 1000))" \
+        > "$dir/CurrentSettings.ini"
+    run_quiet arch-chroot /mnt chown -R "$KIOSK_USER:$KIOSK_USER" "/home/$KIOSK_USER/.config"
+}
+
 # Configuracion de entrada por defecto: jugador 1 = control con el handler SDL.
 # Sin este archivo RPCS3 asigna el teclado al jugador 1 y un control no navega
 # por los menus (imprescindible con un e-kit, que no navega). La plantilla es el
@@ -1321,6 +1338,7 @@ install_rpcs3_cage_wrapper() {
         "RPCS3_QT_PLATFORM=${RPCS3_QT_PLATFORM:-}" \
         "RPCS3_AUDIO_VOLUME=${RPCS3_AUDIO_VOLUME:-}" \
         "RPCS3_PIPEWIRE_QUANTUM=${RPCS3_PIPEWIRE_QUANTUM:-}" \
+        "CURSOR_HIDE_SECONDS=${CURSOR_HIDE_SECONDS:-3}" \
         "RPCS3_MIC_SPLIT_MATCH=${RPCS3_MIC_SPLIT_MATCH:-}" \
         "RPCS3_MIC_VOLUME=${RPCS3_MIC_VOLUME:-}" \
         "RPCS3_MIC_SINGLE_MATCH=${RPCS3_MIC_SINGLE_MATCH:-}" \

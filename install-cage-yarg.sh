@@ -40,6 +40,7 @@ PLYMOUTH_THEME_NAME="${PLYMOUTH_THEME_NAME:-arch-cage}"
 PLYMOUTH_IMAGE_PATH="${PLYMOUTH_IMAGE_PATH:-./assets/plymouth-image.png}"
 PLYMOUTH_TARGET_RESOLUTION="${PLYMOUTH_TARGET_RESOLUTION:-1280x720}"
 CURSOR_PATH="${CURSOR_PATH:-./assets/cursor/}"
+CURSOR_HIDE_SECONDS="${CURSOR_HIDE_SECONDS:-3}"
 PLYMOUTH_ASSET_AVAILABLE="${PLYMOUTH_ASSET_AVAILABLE:-false}"
 # Las rutas que dependen de KIOSK_USER se resuelven en resolve_user_paths(),
 # despues de preguntar el usuario kiosko.
@@ -179,6 +180,7 @@ ask_initial_questions() {
 
     validate_kiosk_audio_volume YARG_AUDIO_VOLUME "$YARG_AUDIO_VOLUME" || return 1
     validate_kiosk_pipewire_quantum YARG_PIPEWIRE_QUANTUM "$YARG_PIPEWIRE_QUANTUM" || return 1
+    validate_cursor_hide_seconds || return 1
     validate_kiosk_zram || return 1
 
     resolve_nvidia_choice

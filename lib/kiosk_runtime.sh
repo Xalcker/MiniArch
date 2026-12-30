@@ -78,6 +78,16 @@ validate_kiosk_pipewire_quantum() {
     fi
 }
 
+# Valida CURSOR_HIDE_SECONDS (0 a 3600; 0 no oculta el cursor).
+validate_cursor_hide_seconds() {
+    local value="${CURSOR_HIDE_SECONDS:-3}"
+
+    if [[ ! "$value" =~ ^(0|[1-9][0-9]{0,3})$ ]] || (( value > 3600 )); then
+        log_error "CURSOR_HIDE_SECONDS invalido: $value. Use un numero entero entre 0 (no ocultar) y 3600."
+        return 1
+    fi
+}
+
 # Limites de tiempo real, swappiness y gobernador cpupower=performance para la app.
 # Uso: configure_kiosk_performance <app> [clave=valor de sysctl...]
 configure_kiosk_performance() {
@@ -385,17 +395,18 @@ install_kiosk_exit_hotkey() {
     chmod 755 /mnt/usr/local/bin/kiosk-exit-hotkey.py
 }
 
-# Prologo del wrapper. Uso: kiosk_wrapper_prelude <etiqueta> <home> <render-software> [volumen] [cuantum]
+# Prologo del wrapper. Uso: kiosk_wrapper_prelude <etiqueta> <home> <render-software> [volumen] [cuantum] [cursor]
 #   etiqueta         prefijo de los mensajes (p. ej. run-yarg)
 #   home             valor por defecto de HOME
 #   render-software  true/false (o un marcador que se sustituye despues)
 #   volumen          volumen de la salida al arrancar, de 0 a 1 (o un marcador);
 #                    vacio no lo toca
 #   cuantum          tamano de ciclo de PipeWire en muestras (32 a 2048); vacio no lo toca
-# Deja definidas las funciones wait_for_path, wait_for_pulse_sink y
-# start_kiosk_audio <nombre-app>.
+#   cursor           segundos sin mover el cursor antes de ocultarlo; vacio o 0 no lo oculta
+# Deja definidas las funciones wait_for_path, wait_for_pulse_sink,
+# start_kiosk_audio <nombre-app> y run_in_cage <comando...>.
 kiosk_wrapper_prelude() {
-    local tag="$1" home="$2" software="$3" volume="${4-}" quantum="${5-}"
+    local tag="$1" home="$2" software="$3" volume="${4-}" quantum="${5-}" cursor_hide="${6-}"
     local out
 
     read -r -d '' out <<'PRELUDE' || true
@@ -407,6 +418,7 @@ echo "__KIOSK_TAG__: iniciado como $(id -un) pid=$$" >&2
 KIOSK_FORCE_SOFTWARE_RENDER="__KIOSK_SOFTWARE__"
 KIOSK_AUDIO_VOLUME="__KIOSK_AUDIO_VOLUME__"
 KIOSK_PIPEWIRE_QUANTUM="__KIOSK_PIPEWIRE_QUANTUM__"
+KIOSK_CURSOR_HIDE_SECONDS="__KIOSK_CURSOR_HIDE_SECONDS__"
 
 case "${KIOSK_FORCE_SOFTWARE_RENDER,,}" in
     true|yes|si|1)
@@ -562,6 +574,26 @@ start_kiosk_exit_hotkey() {
 
     python3 "$script" "$@" 2>&1 | sed 's/^/[exit-hotkey] /' >&2 &
 }
+
+# Abre un juego en Cage y oculta el cursor cuando lleva KIOSK_CURSOR_HIDE_SECONDS
+# segundos quieto. unclutter necesita el DISPLAY que crea Cage, por eso se lanza
+# desde dentro; termina solo al cerrarse Xwayland. Solo actua sobre ventanas X11
+# (Xwayland): en una app Wayland nativa no tiene efecto.
+# Cage sabe que el juego termino cuando se cierra una tuberia que hereda su proceso;
+# hay que cerrarla en unclutter o Cage no saldria nunca.
+run_in_cage() {
+    if [[ "$KIOSK_CURSOR_HIDE_SECONDS" =~ ^[1-9][0-9]*$ ]] && command -v unclutter >/dev/null 2>&1; then
+        /usr/bin/cage -- /usr/bin/env bash -c \
+            '(for fd in /proc/self/fd/*; do
+                fd="${fd##*/}"
+                (( fd <= 2 )) || exec {fd}>&-
+            done
+            unclutter --timeout "$1" &)
+            shift; exec "$@"' run-in-cage "$KIOSK_CURSOR_HIDE_SECONDS" "$@"
+    else
+        /usr/bin/cage -- "$@"
+    fi
+}
 PRELUDE
 
     out="${out//__KIOSK_TAG__/"$tag"}"
@@ -569,6 +601,7 @@ PRELUDE
     out="${out//__KIOSK_SOFTWARE__/"$software"}"
     out="${out//__KIOSK_AUDIO_VOLUME__/"$volume"}"
     out="${out//__KIOSK_PIPEWIRE_QUANTUM__/"$quantum"}"
+    out="${out//__KIOSK_CURSOR_HIDE_SECONDS__/"$cursor_hide"}"
     printf '%s\n' "$out"
 }
 

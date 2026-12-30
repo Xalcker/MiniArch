@@ -135,7 +135,7 @@ if [[ -x /usr/bin/Xwayland ]]; then
     export WLR_XWAYLAND=/usr/bin/Xwayland
 fi
 
-exec /usr/bin/cage -- /usr/bin/foot
+exec /usr/bin/cage -- /usr/bin/foot -o mouse.hide-when-typing=yes
 EOF
     chmod +x /mnt/usr/local/bin/run-cage-foot.sh
 }

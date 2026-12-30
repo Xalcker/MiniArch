@@ -836,6 +836,12 @@ Variables comunes:
 - `CURSOR_PATH`: cursor personalizado (por defecto `./assets/cursor/`, que trae
   `guitar-pick-left.png`). Los caminos con juego lo instalan como
   tema `MiniArchPick` (con `xcursorgen`); el camino foot no lo usa.
+- `CURSOR_HIDE_SECONDS`: segundos sin mover el cursor antes de ocultarlo en los
+  juegos (`3` por defecto, `0` no lo oculta); reaparece al moverlo. Usa `unclutter`,
+  que solo actua sobre ventanas X11 (XWayland): no tiene efecto con
+  `YARG_FORCE_WAYLAND=true` ni `RB3_RECOMP_VIDEO_DRIVER=wayland`. En RPCS3 se activa
+  ademas su ajuste propio, que sirve en ambos casos. En los menus (`foot`) el cursor
+  se oculta al teclear, con cualquier valor.
 - `LOG_FILE`: archivo donde se guarda la salida detallada de la instalacion.
 - `VERBOSE_INSTALL`: si es `true`, muestra en consola la salida completa de
   `pacman`, `pacstrap`, `unzip`, `grub-mkconfig`, etc. Por defecto es `false`.
@@ -1156,6 +1162,7 @@ MiniArch/
 |   |-- test_updaters.bats
 |   |-- test_wrappers.bats
 |   |-- test_docs.bats
+|   |-- test_cursor_hide.bats   # Ocultar el cursor quieto
 |   |-- test_customization.bats
 |   |-- test_finalization.bats
 |   `-- test_integration.bats

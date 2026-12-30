@@ -639,7 +639,7 @@ fi
 
 open_menu() {
     echo "run-rb3-recomp: abriendo menu de mantenimiento" >&2
-    /usr/bin/cage -- /usr/bin/foot /usr/local/bin/kiosk-menu.sh || \
+    /usr/bin/cage -- /usr/bin/foot -o mouse.hide-when-typing=yes /usr/local/bin/kiosk-menu.sh || \
         echo "Aviso: menu de mantenimiento termino con codigo $?" >&2
 }
 
@@ -653,11 +653,11 @@ while true; do
 
     if "$RB3_TOOL" listo "$version"; then
         echo "Iniciando Rock Band 3 ($version)" >&2
-        /usr/bin/cage -- "$RB3_TOOL" jugar "$version" || \
+        run_in_cage "$RB3_TOOL" jugar "$version" || \
             echo "Aviso: Rock Band 3/Cage termino con codigo $?" >&2
     else
         echo "run-rb3-recomp: faltan archivos; mostrando la pantalla de espera" >&2
-        /usr/bin/cage -- /usr/bin/foot "$RB3_TOOL" esperar || \
+        /usr/bin/cage -- /usr/bin/foot -o mouse.hide-when-typing=yes "$RB3_TOOL" esperar || \
             echo "Aviso: la pantalla de espera termino con codigo $?" >&2
         if [[ -f "$MENU_FLAG" ]]; then
             rm -f "$MENU_FLAG"
@@ -683,7 +683,7 @@ while true; do
 done
 TEMPLATE
 
-RB3_RECOMP_WRAPPER_TEMPLATE="$(kiosk_wrapper_prelude run-rb3-recomp "/home/__KIOSK_USER__" false __RB3_RECOMP_AUDIO_VOLUME__ __RB3_RECOMP_PIPEWIRE_QUANTUM__)"
+RB3_RECOMP_WRAPPER_TEMPLATE="$(kiosk_wrapper_prelude run-rb3-recomp "/home/__KIOSK_USER__" false __RB3_RECOMP_AUDIO_VOLUME__ __RB3_RECOMP_PIPEWIRE_QUANTUM__ __CURSOR_HIDE_SECONDS__)"
 RB3_RECOMP_WRAPPER_TEMPLATE+=$'\n\n'"$RB3_RECOMP_WRAPPER_BODY"
 
 # Sustituye los marcadores de una plantilla y la instala como ejecutable.
@@ -698,6 +698,7 @@ install_rb3_recomp_template() {
         "RB3_RECOMP_VIDEO_DRIVER=${RB3_RECOMP_VIDEO_DRIVER:-}"
         "RB3_RECOMP_AUDIO_VOLUME=${RB3_RECOMP_AUDIO_VOLUME-}"
         "RB3_RECOMP_PIPEWIRE_QUANTUM=${RB3_RECOMP_PIPEWIRE_QUANTUM-}"
+        "CURSOR_HIDE_SECONDS=${CURSOR_HIDE_SECONDS:-3}"
         "KIOSK_USER=$KIOSK_USER"
     )
 
