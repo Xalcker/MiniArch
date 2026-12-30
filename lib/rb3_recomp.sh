@@ -106,8 +106,9 @@ read -r -d '' RB3_RECOMP_TOOL_TEMPLATE <<'TEMPLATE' || true
 #   version [version]   muestra o cambia la version que se abre al arrancar
 #   resolucion [valor]  muestra o cambia la resolucion: 720p, 1440p o 4k
 #   suavizado [valor]   muestra o cambia el suavizado de bordes: ninguno, fxaa o fxaa-alto
+#   fsr [si|no]         muestra o cambia el escalado FSR 1.0 (si el programa lo incluye)
 #   jugadores           menu de jugadores y perfiles
-#   midi                menu de bateria y teclado MIDI
+#   midi               menu de bateria y teclado MIDI
 #   microfonos          menu de microfonos
 #   opciones            menu de volumen y teclado de la PC
 #   jugar <version>     abre el juego
@@ -350,6 +351,8 @@ opciones_de_video() {
         suavizado:ninguno) echo --gpu.xenos.swap_post_effect=none ;;
         suavizado:fxaa) echo --gpu.xenos.swap_post_effect=fxaa ;;
         suavizado:fxaa-alto) echo --gpu.xenos.swap_post_effect=fxaa_extreme ;;
+        fsr:si) echo --gpu.xenos.present_fsr=true ;;
+        fsr:no) echo --gpu.xenos.present_fsr=false ;;
         *) return 1 ;;
     esac
 }
@@ -361,8 +364,17 @@ video_elegido() {
     if opciones_de_video "$1" "$valor" >/dev/null; then echo "$valor"; fi
 }
 
+# FSR depende de como se compilo el programa activo.
+admite_fsr() {
+    grep -q present_fsr "$APP/librexgpu-xenos-vulkan.so" 2>/dev/null
+}
+
 ajustar_video() {
     local ajuste="$1" valor
+    if [[ "$ajuste" == "fsr" ]] && ! admite_fsr; then
+        aviso "el programa activo no incluye FSR; hace falta actualizar el programa"
+        return 1
+    fi
     if [[ $# -gt 1 ]]; then
         if ! opciones_de_video "$ajuste" "$2" >/dev/null; then
             aviso "valor invalido para $ajuste: '$2'"
@@ -391,6 +403,11 @@ estado() {
     echo "Al arrancar abre:  $(version_elegida)"
     echo "Resolucion:        $(ajustar_video resolucion)"
     echo "Suavizado:         $(ajustar_video suavizado)"
+    if admite_fsr; then
+        echo "FSR:               $(ajustar_video fsr)"
+    else
+        echo "FSR:               hace falta actualizar el programa"
+    fi
 
     for version in vanilla deluxe; do
         falta="$(faltantes "$version")"
@@ -474,7 +491,9 @@ jugar() {
         "--ui.title=$titulo"
         "--ui.fullscreen=true"
     )
-    for ajuste in resolucion suavizado; do
+    for ajuste in resolucion suavizado fsr; do
+        # Lo elegido se conserva aunque se revierta a un programa sin FSR.
+        if [[ "$ajuste" == "fsr" ]] && ! admite_fsr; then continue; fi
         valor="$(video_elegido "$ajuste")"
         if [[ -n "$valor" ]]; then
             mapfile -t -O "${#args[@]}" args < <(opciones_de_video "$ajuste" "$valor")
@@ -534,10 +553,10 @@ case "$orden" in
         fi
         version_elegida
         ;;
-    resolucion|suavizado) ajustar_video "$orden" "$@" ;;
+    resolucion|suavizado|fsr) ajustar_video "$orden" "$@" ;;
     jugadores|midi|microfonos|opciones) ajustes "$orden" ;;
     *)
-        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | resolucion [720p|1440p|4k] | suavizado [ninguno|fxaa|fxaa-alto] | jugadores | midi | microfonos | opciones | listo <version> | jugar <version> | esperar" >&2
+        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | resolucion [720p|1440p|4k] | suavizado [ninguno|fxaa|fxaa-alto] | fsr [si|no] | jugadores | midi | microfonos | opciones | listo <version> | jugar <version> | esperar" >&2
         exit 2
         ;;
 esac
@@ -559,7 +578,7 @@ TEMPLATE
 read -r -d '' RB3_RECOMP_MENU_AJUSTES <<'TEMPLATE' || true
 # Uso: elegir_video <ajuste> <titulo> <nota> <valor> <etiqueta> [<valor> <etiqueta>...]
 elegir_video() {
-    local ajuste="$1" titulo="$2" nota="$3" eleccion i
+    local ajuste="$1" titulo="$2" nota="$3" eleccion i ahora
     local -a valores=() etiquetas=()
     shift 3
     while [[ $# -gt 0 ]]; do
@@ -570,7 +589,12 @@ elegir_video() {
 
     clear
     echo "$titulo"
-    echo "Ahora: $(/usr/local/bin/rb3-recomp "$ajuste")"
+    # Si el ajuste no esta disponible, rb3-recomp explica el motivo.
+    if ! ahora="$(/usr/local/bin/rb3-recomp "$ajuste")"; then
+        pause_menu
+        return 0
+    fi
+    echo "Ahora: $ahora"
     echo ""
     for i in "${!valores[@]}"; do echo "$((i + 1))) ${etiquetas[$i]}"; done
     echo ""
@@ -610,6 +634,10 @@ RB3_RECOMP_MENU_TEMPLATE="$(kiosk_menu_script "Rock Band 3" "Volver al juego" "A
     --extra-code '            elegir_video suavizado "Suavizado de bordes" \
                 "FXAA suaviza los bordes; el alto lo hace con mas calidad." \
                 ninguno "Ninguno" fxaa "FXAA" fxaa-alto "FXAA alto"' \
+    --extra-label "Cambiar FSR (escalado de imagen)" \
+    --extra-code '            elegir_video fsr "FSR 1.0" \
+                "Mejora la imagen al agrandarla a la pantalla. Si el juego ya se dibuja mas grande que la pantalla, no hace nada." \
+                no "No (por defecto)" si "Si"' \
     --extra-label "Jugadores y perfiles" \
     --extra-code '            abrir_ajustes jugadores' \
     --extra-label "Instrumentos MIDI" \
