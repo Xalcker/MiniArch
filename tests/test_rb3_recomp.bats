@@ -485,6 +485,23 @@ correr_wrapper() {
     ! validar "${base[@]}" RB3_RECOMP_VIDEO_DRIVER=windows
     ! validar "${base[@]}" RB3_RECOMP_DIR=/srv/juego
     ! validar "${base[@]}" RB3_RECOMP_DIR=/home/../etc
+    validar "${base[@]}" RB3_RECOMP_AUDIO_FRAMES=256
+    validar "${base[@]}" RB3_RECOMP_AUDIO_FRAMES=
+    ! validar "${base[@]}" RB3_RECOMP_AUDIO_FRAMES=32
+    ! validar "${base[@]}" RB3_RECOMP_AUDIO_FRAMES=5ms
+}
+
+@test "el wrapper fija el bufer de audio de SDL y lo omite si la variable va vacia" {
+    install_rb3_recomp_template "$RB3_RECOMP_WRAPPER_TEMPLATE" "$W/bin/wrapper"
+    grep -Fxq 'RB3_RECOMP_AUDIO_FRAMES="256"' "$W/bin/wrapper"
+    grep -Fq 'export SDL_AUDIO_DEVICE_SAMPLE_FRAMES="$RB3_RECOMP_AUDIO_FRAMES"' "$W/bin/wrapper"
+
+    RB3_RECOMP_AUDIO_FRAMES=512 install_rb3_recomp_template "$RB3_RECOMP_WRAPPER_TEMPLATE" "$W/bin/wrapper"
+    grep -Fxq 'RB3_RECOMP_AUDIO_FRAMES="512"' "$W/bin/wrapper"
+
+    RB3_RECOMP_AUDIO_FRAMES= install_rb3_recomp_template "$RB3_RECOMP_WRAPPER_TEMPLATE" "$W/bin/wrapper"
+    grep -Fxq 'RB3_RECOMP_AUDIO_FRAMES=""' "$W/bin/wrapper"
+    bash -n "$W/bin/wrapper"
 }
 
 @test "el repo no versiona arte ni archivos del juego" {

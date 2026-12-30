@@ -147,6 +147,9 @@ Infraestructura:
 - `validate_security_config` permite exigir password de root en los caminos
   Cage.
 - El antiguo camino OpenBox fue reemplazado por Cage/foot.
+- Rock Band 3 recompilado: `RB3_RECOMP_AUDIO_FRAMES` (256 por defecto) fija el bufer de
+  audio de SDL del juego, que abria la salida con 1024 muestras (21 ms) aunque
+  PipeWire trabajara a 128.
 
 ### Removido
 

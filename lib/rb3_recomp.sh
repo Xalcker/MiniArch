@@ -630,11 +630,18 @@ RB3_RECOMP_MENU_TEMPLATE="$(kiosk_menu_script "Rock Band 3" "Volver al juego" "A
 read -r -d '' RB3_RECOMP_WRAPPER_BODY <<'TEMPLATE' || true
 RB3_RECOMP_EXIT_MENU="__RB3_RECOMP_EXIT_MENU__"
 RB3_RECOMP_VIDEO_DRIVER="__RB3_RECOMP_VIDEO_DRIVER__"
+RB3_RECOMP_AUDIO_FRAMES="__RB3_RECOMP_AUDIO_FRAMES__"
 RB3_TOOL=/usr/local/bin/rb3-recomp
 MENU_FLAG="$XDG_RUNTIME_DIR/rb3-recomp-menu"
 
 if [[ -n "$RB3_RECOMP_VIDEO_DRIVER" ]]; then
     export SDL_VIDEODRIVER="$RB3_RECOMP_VIDEO_DRIVER"
+fi
+
+# El juego abre su salida de audio con el bufer por defecto de SDL: 1024 muestras
+# (21 ms a 48 kHz), sin importar el cuantum de PipeWire. Uno menor baja la latencia.
+if [[ -n "$RB3_RECOMP_AUDIO_FRAMES" ]]; then
+    export SDL_AUDIO_DEVICE_SAMPLE_FRAMES="$RB3_RECOMP_AUDIO_FRAMES"
 fi
 
 open_menu() {
@@ -696,6 +703,7 @@ install_rb3_recomp_template() {
         "RB3_RECOMP_VERSION=${RB3_RECOMP_VERSION:-deluxe}"
         "RB3_RECOMP_EXIT_MENU=${RB3_RECOMP_EXIT_MENU:-always}"
         "RB3_RECOMP_VIDEO_DRIVER=${RB3_RECOMP_VIDEO_DRIVER:-}"
+        "RB3_RECOMP_AUDIO_FRAMES=${RB3_RECOMP_AUDIO_FRAMES-256}"
         "RB3_RECOMP_AUDIO_VOLUME=${RB3_RECOMP_AUDIO_VOLUME-}"
         "RB3_RECOMP_PIPEWIRE_QUANTUM=${RB3_RECOMP_PIPEWIRE_QUANTUM-}"
         "CURSOR_HIDE_SECONDS=${CURSOR_HIDE_SECONDS:-3}"

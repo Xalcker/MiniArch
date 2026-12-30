@@ -58,6 +58,8 @@ RB3_RECOMP_VIDEO_DRIVER="${RB3_RECOMP_VIDEO_DRIVER:-}"
 RB3_RECOMP_AUDIO_OUTPUT="${RB3_RECOMP_AUDIO_OUTPUT:-hdmi}"
 RB3_RECOMP_AUDIO_VOLUME="${RB3_RECOMP_AUDIO_VOLUME-1.0}"
 RB3_RECOMP_PIPEWIRE_QUANTUM="${RB3_RECOMP_PIPEWIRE_QUANTUM-128}"
+# Bufer de audio del juego (SDL) en muestras; vacio deja el de SDL (1024).
+RB3_RECOMP_AUDIO_FRAMES="${RB3_RECOMP_AUDIO_FRAMES-256}"
 RB3_RECOMP_MIN_DISK_GB="${RB3_RECOMP_MIN_DISK_GB:-32}"
 # Lo que se copia al share se ejecuta en el kiosko: aqui se pide clave por defecto.
 SAMBA_GUEST="${SAMBA_GUEST:-false}"
@@ -145,6 +147,10 @@ validate_rb3_recomp_config() {
     fi
 
     validate_kiosk_pipewire_quantum RB3_RECOMP_PIPEWIRE_QUANTUM "$RB3_RECOMP_PIPEWIRE_QUANTUM" || return 1
+    if [[ -n "$RB3_RECOMP_AUDIO_FRAMES" ]] && { [[ ! "$RB3_RECOMP_AUDIO_FRAMES" =~ ^[0-9]+$ ]] || (( RB3_RECOMP_AUDIO_FRAMES < 64 || RB3_RECOMP_AUDIO_FRAMES > 4096 )); }; then
+        log_error "RB3_RECOMP_AUDIO_FRAMES invalido: $RB3_RECOMP_AUDIO_FRAMES. Use un numero entre 64 y 4096 (por ejemplo 256) o vacio."
+        return 1
+    fi
     validate_kiosk_audio_volume RB3_RECOMP_AUDIO_VOLUME "$RB3_RECOMP_AUDIO_VOLUME" || return 1
     validate_cursor_hide_seconds || return 1
     validate_kiosk_zram
