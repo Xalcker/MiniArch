@@ -187,6 +187,13 @@ select_disk_device() {
         selected="$answer"
     fi
 
+    # Ruta real: /dev/disk/by-id/... es un enlace. Con la ruta real se reconoce el
+    # medio live aunque se escriba por su alias y se arman bien los nombres de
+    # particion (/dev/sda1, /dev/nvme0n1p1).
+    if [[ -e "$selected" ]]; then
+        selected="$(readlink -f "$selected")"
+    fi
+
     # Tambien se rechaza escribirlo a mano (o fijarlo en .env), incluidas sus
     # particiones (/dev/sdb1, /dev/nvme0n1p1).
     if [[ -n "$live_disk" && "$selected" =~ ^${live_disk}(p?[0-9]+)?$ ]]; then
@@ -196,6 +203,15 @@ select_disk_device() {
 
     if ! is_block_device "$selected"; then
         echo "ERROR: El dispositivo '$selected' no existe o no es un dispositivo de bloque." >&2
+        return 1
+    fi
+
+    # Una particion (/dev/sda1) pasa la comprobacion anterior, pero instalar ahi
+    # borraria sus firmas y fallaria despues al no existir /dev/sda1p1.
+    local selected_type
+    selected_type="$(lsblk -d -n -p -o NAME,TYPE "$selected" 2>/dev/null | awk 'NR == 1 { print $2 }')"
+    if [[ "$selected_type" != "disk" ]]; then
+        echo "ERROR: '$selected' no es un disco completo (tipo: ${selected_type:-desconocido}). Use /dev/sdX, /dev/nvme0n1 o similar." >&2
         return 1
     fi
 
@@ -332,6 +348,47 @@ check_disk_empty() {
 }
 
 ################################################################################
+# validate_identity_config()
+#
+# Valida usuario, hostname y zona horaria antes de tocar el disco: un valor mal
+# escrito hace fallar useradd despues de borrar todo, o deja el reloj en UTC sin
+# aviso (un enlace roto a una zona inexistente). Cada valor solo se revisa si esta
+# definido. ZONEINFO_DIR cambia la carpeta de zonas (pruebas).
+#
+# Returns:
+#   0 - Si los valores definidos son validos
+#   1 - Si alguno no lo es
+################################################################################
+validate_identity_config() {
+    local user="${KIOSK_USER:-}" host="${KIOSK_HOSTNAME:-}" zone="${TIMEZONE:-}"
+    local zoneinfo_dir="${ZONEINFO_DIR:-/usr/share/zoneinfo}"
+
+    if [[ -n "$user" && ! "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+        echo "ERROR: KIOSK_USER '$user' no es un nombre de usuario valido: use minusculas, digitos, '_' o '-', empezando con una letra (maximo 32)." >&2
+        return 1
+    fi
+
+    if [[ "$user" == "root" ]]; then
+        echo "ERROR: KIOSK_USER no puede ser root." >&2
+        return 1
+    fi
+
+    if [[ -n "$host" && ! "$host" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
+        echo "ERROR: KIOSK_HOSTNAME '$host' no es valido: use letras, digitos y '-', sin empezar ni terminar con '-' (maximo 63)." >&2
+        return 1
+    fi
+
+    if [[ -n "$zone" && -d "$zoneinfo_dir" ]]; then
+        if [[ "$zone" == /* || "$zone" == *..* || ! -f "$zoneinfo_dir/$zone" ]]; then
+            echo "ERROR: TIMEZONE '$zone' no existe en $zoneinfo_dir (ejemplo: America/Phoenix)." >&2
+            return 1
+        fi
+    fi
+
+    return 0
+}
+
+################################################################################
 # validate_security_config()
 #
 # Valida parámetros de seguridad antes de modificar el sistema. La contraseña
@@ -348,6 +405,8 @@ validate_security_config() {
     local root_password="${ROOT_PASSWORD:-}"
     local require_root_password="${REQUIRE_ROOT_PASSWORD:-false}"
     local allow_insecure="${ALLOW_INSECURE_DEFAULT_PASSWORD:-false}"
+
+    validate_identity_config || return 1
 
     if [[ -z "$password" ]]; then
         echo "ERROR: KIOSK_PASSWORD debe definirse en .env antes de ejecutar el instalador." >&2

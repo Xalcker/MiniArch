@@ -120,17 +120,39 @@ ask_yes_no() {
     suffix="s/N"
     [[ "$default" == "yes" ]] && suffix="S/n"
 
-    read -rp "$(echo -e "${BLUE}${prompt} (${suffix}): ${NC}")" answer </dev/tty
-    answer="${answer:-$default}"
-    normalized="${answer,,}"
-    normalized="${normalized//$'\r'/}"
-    normalized="${normalized//[[:space:]]/}"
+    # Se vuelve a preguntar ante un error de tecleo: abortar aqui dejaria a medias
+    # un clon que ya tardo en copiarse.
+    while true; do
+        read -rp "$(echo -e "${BLUE}${prompt} (${suffix}): ${NC}")" answer </dev/tty || die "No se pudo leer la respuesta."
+        answer="${answer:-$default}"
+        normalized="${answer,,}"
+        normalized="${normalized//$'\r'/}"
+        normalized="${normalized//[[:space:]]/}"
 
-    case "$normalized" in
-        s|si|sí|y|yes) return 0 ;;
-        n|no) return 1 ;;
-        *) die "Respuesta invalida: $answer" ;;
-    esac
+        case "$normalized" in
+            s|si|sí|y|yes) return 0 ;;
+            n|no) return 1 ;;
+            *) warn "Respuesta invalida: $answer. Responda s o n." ;;
+        esac
+    done
+}
+
+# Revisa un ext4 sin montar. e2fsck devuelve 1 o 2 cuando encontro errores y los
+# corrigio: eso no es un fallo. Desde 4 quedan errores sin corregir.
+check_ext4() {
+    local partition="$1"
+    local status=0
+
+    e2fsck -fy "$partition" || status=$?
+    (( status < 4 )) || die "e2fsck dejo errores sin corregir en $partition (codigo $status)."
+}
+
+ensure_whole_disk() {
+    local disk="$1"
+    local type
+
+    type=$(lsblk -d -n -o TYPE "$disk" 2>/dev/null | awk '{print $1}')
+    [[ "$type" == "disk" ]] || die "$disk no parece ser un disco completo. Use /dev/sdX, /dev/nvme0n1 o similar."
 }
 
 partition_path() {
@@ -237,8 +259,12 @@ clone_disk() {
 
     log "Clonando $source_disk hacia $target_disk..."
     if command -v ddrescue >/dev/null 2>&1; then
+        # Un mapa de un clon anterior hace que ddrescue de el trabajo por hecho y no
+        # copie nada (los discos pueden ser otros con el mismo nombre): se parte de cero.
+        rm -f "$mapfile_path"
         ddrescue -f -n "$source_disk" "$target_disk" "$mapfile_path"
         ddrescue -f -r3 "$source_disk" "$target_disk" "$mapfile_path"
+        rm -f "$mapfile_path"
     else
         warn "ddrescue no esta instalado; usando dd."
         dd if="$source_disk" of="$target_disk" bs=4M status=progress conv=fsync
@@ -437,7 +463,7 @@ randomize_clone_ids() {
     reread_partition_table "$disk"
 
     log "Cambiando UUID de root ext4..."
-    e2fsck -fy "$root_partition"
+    check_ext4 "$root_partition"
     tune2fs -U random "$root_partition"
 
     if [[ -b "$swap_partition" ]]; then
@@ -447,7 +473,7 @@ randomize_clone_ids() {
 
     if [[ -b "$home_partition" ]]; then
         log "Cambiando UUID de home ext4..."
-        e2fsck -fy "$home_partition"
+        check_ext4 "$home_partition"
         tune2fs -U random "$home_partition"
     fi
 
@@ -511,6 +537,12 @@ main() {
 
     [[ -b "$source_disk" ]] || die "El disco origen no existe: $source_disk"
     [[ -b "$target_disk" ]] || die "El disco destino no existe: $target_disk"
+    # Rutas reales (/dev/disk/by-id/... son enlaces): asi se comparan bien origen y
+    # destino y los nombres de particion se arman sobre /dev/sdX o /dev/nvme0n1.
+    source_disk=$(readlink -f "$source_disk")
+    target_disk=$(readlink -f "$target_disk")
+    ensure_whole_disk "$source_disk"
+    ensure_whole_disk "$target_disk"
     [[ "$source_disk" != "$target_disk" ]] || die "Origen y destino no pueden ser el mismo disco."
 
     source_size=$(disk_size_bytes "$source_disk")

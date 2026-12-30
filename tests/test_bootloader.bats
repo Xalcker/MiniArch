@@ -12,7 +12,9 @@
 
 # Setup: cargar el módulo de bootloader antes de cada prueba
 setup() {
-    # Cargar el módulo de bootloader
+    # Cargar el módulo de bootloader (common.sh aporta chroot_has_command)
+    export LOG_FILE="$BATS_TEST_TMPDIR/install.log"
+    source lib/common.sh
     source lib/bootloader.sh
 
     # La comprobacion de arranque UEFI no debe depender del equipo que corre las pruebas.
@@ -587,4 +589,26 @@ setup() {
     
     # Limpiar
     rm -rf "$temp_dir"
+}
+
+@test "install_grub: no llama a pacman si GRUB y efibootmgr ya estan en el sistema destino" {
+    # arch-chroot real no puede ejecutar el builtin `command`; chroot_has_command
+    # lo envuelve en bash -c y aqui se simula que ambos existen.
+    arch-chroot() {
+        echo "arch-chroot $*" >> "$BATS_TEST_TMPDIR/grub.log"
+        return 0
+    }
+    mountpoint() { return 0; }
+    run_quiet() { "$@"; }
+
+    run install_grub
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"ya estan instalados"* ]]
+    ! grep -q "pacman" "$BATS_TEST_TMPDIR/grub.log"
+    grep -q "grub-install" "$BATS_TEST_TMPDIR/grub.log"
+}
+
+@test "ningun modulo pasa el builtin command directo a arch-chroot" {
+    run grep -rn 'arch-chroot /mnt command ' lib install-cage-*.sh
+    [ "$status" -ne 0 ]
 }

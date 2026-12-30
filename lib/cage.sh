@@ -68,7 +68,7 @@ repair_chroot_ca_certificates() {
         cp "$source_bundle" "$target_bundle"
     fi
 
-    if arch-chroot /mnt command -v update-ca-trust >/dev/null 2>&1; then
+    if chroot_has_command update-ca-trust; then
         run_quiet arch-chroot /mnt update-ca-trust || true
     fi
 

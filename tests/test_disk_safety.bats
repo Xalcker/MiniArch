@@ -98,6 +98,44 @@ mock_two_disks() {
     [[ "$output" == *"medio de instalacion en uso"* ]]
 }
 
+@test "select_disk_device rechaza una particion: el destino debe ser un disco completo" {
+    lsblk() {
+        case "$*" in
+            *"/dev/sda1"*) echo "/dev/sda1 part" ;;
+            *"NAME,TYPE"*) printf '/dev/sda disk\n/dev/sdb disk\n' ;;
+            *) echo "x" ;;
+        esac
+    }
+    live_boot_disk() { :; }
+
+    run select_disk_device /dev/sda1 <<< $'\ninstalar'
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"no es un disco completo"* ]]
+}
+
+@test "select_disk_device reconoce el medio live aunque se escriba por un enlace" {
+    mock_two_disks
+    live_boot_disk() { echo "$BATS_TEST_TMPDIR/sdb"; }
+    : > "$BATS_TEST_TMPDIR/sdb"
+    ln -s "$BATS_TEST_TMPDIR/sdb" "$BATS_TEST_TMPDIR/usb-por-id"
+
+    run select_disk_device "$BATS_TEST_TMPDIR/usb-por-id" <<< $'\ninstalar'
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"medio de instalacion en uso"* ]]
+}
+
+@test "partition_disk espera a udev antes de devolver el control al formateo" {
+    run_quiet() { echo "$*" >> "$CALLS"; }
+    partprobe() { :; }
+    udevadm() { :; }
+    resolve_partition_sizes() { PARTITION_ESP_MIB=512; PARTITION_ROOT_MIB=8192; PARTITION_SWAP_MIB=2048; }
+
+    run partition_disk /dev/sdb
+    [ "$status" -eq 0 ]
+    [ "$(tail -n 2 "$CALLS" | head -n 1)" = "partprobe /dev/sdb" ]
+    [ "$(tail -n 1 "$CALLS")" = "udevadm settle" ]
+}
+
 @test "select_disk_device no oculta nada si no se detecta medio live" {
     mock_two_disks
     live_boot_disk() { :; }

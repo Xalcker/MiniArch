@@ -41,8 +41,8 @@ CURSOR_PATH="${CURSOR_PATH:-./assets/cursor/}"
 CURSOR_HIDE_SECONDS="${CURSOR_HIDE_SECONDS:-3}"
 PLYMOUTH_ASSET_AVAILABLE="${PLYMOUTH_ASSET_AVAILABLE:-false}"
 CLONEHERO_RELEASE_CHANNEL="${CLONEHERO_RELEASE_CHANNEL:-latest}"
-CLONEHERO_API_URL="${CLONEHERO_API_URL:-https://api.github.com/repos/clonehero-game/releases/releases}"
-CLONEHERO_ASSET_REGEX="${CLONEHERO_ASSET_REGEX:-linux.*(x86_64|x64|64|amd64).*(zip|tar\\.xz|tar\\.gz|appimage)$}"
+CLONEHERO_API_URL="${CLONEHERO_API_URL:-https://api.github.com/repos/clonehero-game/releases/releases/latest}"
+CLONEHERO_ASSET_REGEX="${CLONEHERO_ASSET_REGEX:-linux.*(x86_64|x64|64|amd64).*(zip|tar\\.xz|tar\\.gz|tar|appimage)$}"
 CLONEHERO_URL="${CLONEHERO_URL:-}"
 # Las rutas que dependen de KIOSK_USER se resuelven en resolve_user_paths(),
 # despues de preguntar el usuario kiosko.

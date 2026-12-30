@@ -380,12 +380,12 @@ configure_plymouth() {
 
     if [[ -s "/mnt${target_image}" ]]; then
         :
-    elif arch-chroot /mnt command -v magick >/dev/null 2>&1; then
+    elif chroot_has_command magick; then
         if ! run_quiet arch-chroot /mnt magick /tmp/plymouth-temp.png -resize "${target_resolution}!" "$target_image"; then
             log "Advertencia: No se pudo escalar la imagen con magick; se copiara sin escalar."
             cp "$temp_image" "/mnt${target_image}"
         fi
-    elif arch-chroot /mnt command -v convert >/dev/null 2>&1; then
+    elif chroot_has_command convert; then
         if ! run_quiet arch-chroot /mnt convert /tmp/plymouth-temp.png -resize "${target_resolution}!" "$target_image"; then
             log "Advertencia: No se pudo escalar la imagen con convert; se copiara sin escalar."
             cp "$temp_image" "/mnt${target_image}"
