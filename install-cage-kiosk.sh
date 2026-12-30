@@ -79,6 +79,7 @@ ask_guided_configuration() {
 install_cage_foot_base() {
     local packages=(
         base linux linux-firmware linux-headers
+        amd-ucode intel-ucode
         sudo nano curl wget git dbus
         networkmanager grub efibootmgr
         mesa wayland cage foot ttf-dejavu
@@ -149,8 +150,7 @@ install_cage_foot_service() {
     cat > /mnt/etc/systemd/system/cage-kiosk.service << EOF
 [Unit]
 Description=Kiosk Cage + foot
-After=systemd-user-sessions.service network-online.target
-Wants=network-online.target
+After=systemd-user-sessions.service
 Conflicts=getty@tty1.service
 
 [Service]
@@ -177,6 +177,7 @@ WantedBy=graphical.target
 EOF
 
     arch-chroot /mnt systemctl enable cage-kiosk.service || return 1
+    arch-chroot /mnt systemctl enable fstrim.timer || warn "No se pudo habilitar fstrim.timer"
 }
 
 configure_graphical_target() {

@@ -417,6 +417,38 @@ run_menu() { # opcion [args de kiosk_menu_script...]
     grep -Fxq '10) Apagar Kiosko' "$BATS_TEST_TMPDIR/m.sh"
 }
 
+# --- arranque, microcodigo y TRIM ---------------------------------------------
+
+@test "cage-kiosk.service no espera a la red para abrir la app" {
+    run kiosk_service_unit "Kiosk YARG con Cage" /usr/local/bin/run-yarg.sh player 1001
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"After=systemd-user-sessions.service"* ]]
+    [[ "$output" != *"network-online.target"* ]]
+    ! grep -q 'network-online.target' install-cage-kiosk.sh
+}
+
+@test "los dos sistemas base instalan el microcodigo de AMD y de Intel" {
+    grep -Eq '^[[:space:]]+amd-ucode intel-ucode$' lib/cage.sh
+    grep -Eq '^[[:space:]]+amd-ucode intel-ucode$' install-cage-kiosk.sh
+}
+
+@test "configure_kiosk_performance habilita fstrim.timer y un fallo solo avisa" {
+    grep -Fq 'enable_periodic_trim' lib/kiosk_runtime.sh
+    grep -Fq 'systemctl enable fstrim.timer' install-cage-kiosk.sh
+
+    arch-chroot() { echo "arch-chroot $*" >> "$BATS_TEST_TMPDIR/trim.log"; }
+    run_quiet() { "$@"; }
+    log() { echo "$*"; }
+    run enable_periodic_trim
+    [ "$status" -eq 0 ]
+    grep -Fxq 'arch-chroot /mnt systemctl enable fstrim.timer' "$BATS_TEST_TMPDIR/trim.log"
+
+    arch-chroot() { return 1; }
+    run enable_periodic_trim
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"no se pudo habilitar fstrim.timer"* ]]
+}
+
 # Carga una sola funcion del menu generado y ejecuta los comandos dados.
 run_menu_function() { # funcion comandos
     kiosk_menu_script YARG "Volver a YARG" "Actualizar YARG Stable" /usr/local/bin/update-yarg \
