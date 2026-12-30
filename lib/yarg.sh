@@ -228,7 +228,32 @@ OWNER="$KIOSK_USER"
 # URL instalada; el nombre lleva la version. --force reinstala igual.
 URL_MARK="\$INSTALL_DIR/.install-url"
 FORCE=false
-[[ "\${1:-}" == "--force" ]] && FORCE=true
+
+usage() {
+    echo "Uso: update-yarg [--force] [--channel stable|stable-latest|nightly]" >&2
+}
+
+# --channel cambia el canal solo para esta ejecucion.
+while [[ \$# -gt 0 ]]; do
+    case "\$1" in
+        --force)
+            FORCE=true
+            ;;
+        --channel)
+            if [[ -z "\${2:-}" ]]; then
+                usage
+                exit 1
+            fi
+            YARG_RELEASE_CHANNEL="\$2"
+            shift
+            ;;
+        *)
+            usage
+            exit 1
+            ;;
+    esac
+    shift
+done
 
 if [[ \${EUID} -ne 0 ]]; then
     echo "Este script debe ejecutarse como root." >&2
@@ -357,7 +382,8 @@ case "\$YARG_RELEASE_CHANNEL" in
         YARG_SHA256="\$(cat "\$DIGEST_FILE")"
         ;;
     stable)
-        echo "Canal stable fijo en \$YARG_URL; usa YARG_RELEASE_CHANNEL=stable-latest para seguir el ultimo release."
+        echo "Canal stable fijo en \$YARG_URL: no se busca una version mas nueva."
+        echo "Para instalar el ultimo release estable: update-yarg --channel stable-latest"
         ;;
     *)
         echo "Canal desconocido '\$YARG_RELEASE_CHANNEL'; usando YARG_URL guardado." >&2
@@ -365,7 +391,11 @@ case "\$YARG_RELEASE_CHANNEL" in
 esac
 
 if [[ "\$FORCE" != "true" && -r "\$URL_MARK" && "\$(cat "\$URL_MARK")" == "\$YARG_URL" ]]; then
-    echo "YARG ya esta en la ultima version (\$(basename "\$YARG_URL")); no se descarga nada."
+    if [[ "\$YARG_RELEASE_CHANNEL" == "stable" ]]; then
+        echo "YARG ya tiene la version fija instalada (\$(basename "\$YARG_URL")); no se descarga nada."
+    else
+        echo "YARG ya esta en la ultima version (\$(basename "\$YARG_URL")); no se descarga nada."
+    fi
     echo "Usa update-yarg --force para reinstalarla igual."
     exit 0
 fi
@@ -621,9 +651,13 @@ download_link() {
         read -r -p "Extraer ZIP en Songs y borrar el ZIP? [s/N]: " unzip_answer <&3
         case "\${unzip_answer,,}" in
             s|y|si|yes)
-                unzip -o "\$target" -d "\$SONGS_DIR"
-                rm -f "\$target"
-                echo "Extraido en \$SONGS_DIR"
+                if unzip -o "\$target" -d "\$SONGS_DIR"; then
+                    rm -f "\$target"
+                    echo "Extraido en \$SONGS_DIR"
+                else
+                    echo "Fallo la extraccion; se conserva \$target" >&2
+                    return 1
+                fi
                 ;;
             *)
                 echo "Guardado: \$target"

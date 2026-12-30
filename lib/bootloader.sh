@@ -58,11 +58,11 @@ install_grub() {
 
     bootloader_ensure_pacman_download_user || return 1
 
-    if arch-chroot /mnt command -v grub-install >/dev/null 2>&1; then
+    if chroot_has_command grub-install; then
         has_grub=1
     fi
 
-    if arch-chroot /mnt command -v efibootmgr >/dev/null 2>&1; then
+    if chroot_has_command efibootmgr; then
         has_efibootmgr=1
     fi
 
@@ -72,8 +72,8 @@ install_grub() {
         log "Instalando paquetes GRUB y efibootmgr"
 
         if ! run_quiet arch-chroot /mnt pacman -S --needed --noconfirm grub efibootmgr; then
-            if arch-chroot /mnt command -v grub-install >/dev/null 2>&1 && \
-               arch-chroot /mnt command -v efibootmgr >/dev/null 2>&1; then
+            if chroot_has_command grub-install && \
+               chroot_has_command efibootmgr; then
                 log "pacman reporto un fallo, pero GRUB y efibootmgr ya estan disponibles; continuando"
             else
                 log_error "Fallo al instalar grub y efibootmgr"

@@ -196,7 +196,7 @@ EOF
     # Copiar el cursor al directorio de iconos del sistema
     if [[ -d "$cursor_path" ]]; then
         # Si es un directorio, copiar todo el contenido
-        if ! cp -r "$cursor_path"/* /mnt/usr/share/icons/default/; then
+        if ! cp -R "$cursor_path"/* /mnt/usr/share/icons/default/; then
             log_error "Fallo al copiar el directorio del cursor"
             return 1
         fi

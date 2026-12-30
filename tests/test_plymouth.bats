@@ -12,7 +12,9 @@
 
 # Setup: cargar el módulo de plymouth antes de cada prueba
 setup() {
-    # Cargar el módulo de plymouth
+    # Cargar el módulo de plymouth (common.sh aporta chroot_has_command)
+    export LOG_FILE="$BATS_TEST_TMPDIR/install.log"
+    source lib/common.sh
     source lib/plymouth.sh
     
     # Mock de funciones de logging

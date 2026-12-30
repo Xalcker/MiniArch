@@ -5,7 +5,7 @@
 # update-clonehero) con curl y unzip simulados. Nada toca la red ni /opt.
 
 YARG_REGEX='linux.*(x86_64|x64|64).*\.zip'
-CH_REGEX='linux.*(x86_64|x64|64|amd64).*(zip|tar\.xz|tar\.gz|appimage)$'
+CH_REGEX='linux.*(x86_64|x64|64|amd64).*(zip|tar\.xz|tar\.gz|tar|appimage)$'
 
 setup() {
     export LOG_FILE="$BATS_TEST_TMPDIR/install.log"
@@ -132,6 +132,32 @@ EOF
     [ "$CLONEHERO_URL" = "https://h/clonehero-linux-x64.tar.gz" ]
 }
 
+@test "resolve_clonehero_download_url acepta el asset .tar sin comprimir de los releases actuales" {
+    FAKE_JSON='{
+  "assets": [
+    {
+      "name": "CloneHero-Win-x64.zip",
+      "browser_download_url": "https://h/v1/CloneHero-Win-x64.zip"
+    },
+    {
+      "name": "Linux.x86_64-Standalone.tar",
+      "browser_download_url": "https://h/v1/Linux.x86_64-Standalone.tar"
+    }
+  ]
+}'
+    CLONEHERO_RELEASE_CHANNEL=latest
+    CLONEHERO_API_URL=https://api.invalid/ch CLONEHERO_ASSET_REGEX="$CH_REGEX"
+    resolve_clonehero_download_url
+    [ "$CLONEHERO_URL" = "https://h/v1/Linux.x86_64-Standalone.tar" ]
+}
+
+@test "Clone Hero consulta el ultimo release final y sabe extraer un .tar" {
+    grep -Fq 'clonehero-game/releases/releases/latest}' install-cage-clonehero.sh
+    grep -Fxq 'CLONEHERO_API_URL=https://api.github.com/repos/clonehero-game/releases/releases/latest' .env.example
+    # El instalador y el actualizador generado aceptan *.tar al extraer.
+    [ "$(grep -c '\*\.tar\.xz|\*\.txz|\*\.tar\.gz|\*\.tgz|\*\.tar)' lib/clonehero.sh)" -eq 2 ]
+}
+
 @test "resolve_yarg_download_url falla sin asset Linux" {
     FAKE_JSON='{"assets":[{"browser_download_url": "https://h/YARG-Windows.zip"}]}'
     YARG_RELEASE_CHANNEL=stable-latest
@@ -253,6 +279,31 @@ prepare_yarg() {
     [[ "$output" == *"sha256 verificado"* ]]
     [ -f "$W/opt/YARG/YARG" ]
     [ "$(cat "$W/opt/YARG/.install-url")" = "https://h/YARG_v1.0.0-Linux-x86_64.zip" ]
+}
+
+@test "update-yarg en canal stable no dice 'ultima version' y --channel cambia de canal" {
+    export FAKE_PKG="$W/pkg.zip"
+    export FAKE_JSON="$(make_json "$(sha256sum "$W/pkg.zip" | cut -d' ' -f1)" YARG_v1.0.0-Linux-x86_64.zip)"
+    fake_tools
+    yarg_env stable
+    gen_updater lib/yarg.sh update-yarg opt/YARG
+    mkdir -p "$W/opt/YARG"
+    echo "https://h/fijo.zip" > "$W/opt/YARG/.install-url"
+
+    run bash "$W/update-yarg"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"version fija instalada"* ]]
+    [[ "$output" == *"update-yarg --channel stable-latest"* ]]
+    [[ "$output" != *"ultima version"* ]]
+    [ "$(downloads)" -eq 0 ]
+
+    run bash "$W/update-yarg" --channel stable-latest
+    [ "$status" -eq 0 ]
+    [ "$(cat "$W/opt/YARG/.install-url")" = "https://h/YARG_v1.0.0-Linux-x86_64.zip" ]
+
+    run bash "$W/update-yarg" --channel
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"Uso: update-yarg"* ]]
 }
 
 @test "update-yarg aborta sin instalar si el digest de la API no coincide" {

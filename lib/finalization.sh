@@ -38,7 +38,7 @@ copy_live_wifi_profiles() {
             ssid="$name"
         fi
 
-        if [[ -z "$ssid" || "$ssid" == *\;* || "$ssid" == *\* || "$ssid" == *$'\n'* ]]; then
+        if [[ -z "$ssid" || "$ssid" == *\;* || "$ssid" == *\\* || "$ssid" == *$'\n'* ]]; then
             log "Aviso: no se copia la red WiFi '$name' (nombre con caracteres no soportados)"
             continue
         fi
