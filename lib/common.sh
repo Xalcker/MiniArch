@@ -179,7 +179,22 @@ prompt_bool() {
     local current_value="${!var_name-}"
     local prompt_default answer normalized
 
+    # Un valor que viene del .env no se pregunta, pero se normaliza igual: los
+    # instaladores comparan contra "true", asi que "yes" o "si" sin normalizar
+    # contaban como false sin ningun aviso.
     if [[ -n "$current_value" && "$ENV_FILE_LOADED" == "true" ]]; then
+        case "${current_value,,}" in
+            s|si|sí|y|yes|true|1)
+                printf -v "$var_name" "%s" "true"
+                ;;
+            n|no|false|0)
+                printf -v "$var_name" "%s" "false"
+                ;;
+            *)
+                log_error "$var_name invalido en .env: $current_value. Use true o false."
+                return 1
+                ;;
+        esac
         return 0
     fi
 
@@ -216,9 +231,19 @@ prompt_password() {
     fi
 
     while true; do
-        read -rsp "$(echo -e "${BLUE}${label}: ${NC}")" password
+        # Si la entrada se cierra (sin terminal, tuberia agotada) read falla: sin
+        # esta salida el bucle repetiria el error sin fin.
+        if ! read -rsp "$(echo -e "${BLUE}${label}: ${NC}")" password; then
+            echo ""
+            log_error "No se pudo leer $label: no hay entrada interactiva. Definala en .env."
+            return 1
+        fi
         echo ""
-        read -rsp "$(echo -e "${BLUE}Confirme ${label}: ${NC}")" confirmation
+        if ! read -rsp "$(echo -e "${BLUE}Confirme ${label}: ${NC}")" confirmation; then
+            echo ""
+            log_error "No se pudo leer la confirmacion de $label: no hay entrada interactiva."
+            return 1
+        fi
         echo ""
 
         if [[ -z "$password" ]]; then
@@ -269,7 +294,7 @@ cleanup_on_exit() {
 #
 # Solo se expande ${NOMBRE} (con llaves) con variables ya definidas; un $ suelto
 # queda tal cual y no existe la sustitucion de comandos. Se aceptan finales de
-# linea CRLF.
+# linea CRLF y un BOM UTF-8 al inicio (archivos guardados en Windows).
 
 # Variables que un .env nunca puede modificar: afectan al propio instalador.
 ENV_FILE_FORBIDDEN_KEYS=" PATH IFS HOME SHELL BASH_ENV ENV PS4 PROMPT_COMMAND LD_PRELOAD LD_LIBRARY_PATH SCRIPT_DIR "
@@ -363,6 +388,10 @@ load_env_file() {
 
     while IFS= read -r __e_line || [[ -n "$__e_line" ]]; do
         __e_lineno=$((__e_lineno + 1))
+        # Un .env guardado en Windows puede empezar con BOM UTF-8.
+        if ((__e_lineno == 1)); then
+            __e_line="${__e_line#$'\xEF\xBB\xBF'}"
+        fi
         __e_line="${__e_line%$'\r'}"
         __e_line="${__e_line#"${__e_line%%[![:space:]]*}"}"
 
