@@ -8,7 +8,7 @@ instalacion basados en Cage:
   `lib/clonehero.sh`.
 - Cage/RPCS3: `install-cage-rpcs3.sh`, `lib/cage.sh`, `lib/rpcs3.sh`.
 - Cage/Rock Band 3 recompilado: `install-cage-rb3-recomp.sh`, `lib/cage.sh`,
-  `lib/rb3_recomp.sh`.
+  `lib/rb3_recomp.sh`, `lib/rb3_recomp_ajustes.py`.
 - Cage/foot: `install-cage-kiosk.sh`.
 
 Cuando cambies modulos compartidos en `lib/`, revisa todos los caminos.

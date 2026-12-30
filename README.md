@@ -58,6 +58,8 @@ compartidos de `lib/` y mueve lo especifico a:
 - `lib/rb3_recomp.sh`: carpeta compartida, comando `rb3-recomp` (valida, activa,
   revierte y abre el juego recompilado), menu y wrapper
   `/usr/local/bin/run-rb3-recomp.sh`.
+- `lib/rb3_recomp_ajustes.py`: menus de jugadores, perfiles, MIDI, microfonos y volumen de
+  Rock Band 3 recompilado (`/usr/local/bin/rb3-recomp-ajustes`).
 
 `install-cage-kiosk.sh` conserva el particionado, GRUB, Plymouth opcional,
 red y limpieza del instalador, pero arranca directamente `foot` dentro de Cage.
@@ -726,8 +728,9 @@ juego. La version que habia queda guardada y se recupera desde el menu. Las part
 los registros viven en `~/.local/share/rb3-recomp`, asi que actualizar no los borra.
 
 El menu de mantenimiento permite jugar Vanilla o Deluxe, cambiar la resolucion y el
-suavizado, activar lo copiado, volver a la version anterior y ver que falta. Por SSH se
-hace lo mismo con `rb3-recomp`:
+suavizado, elegir jugadores, perfiles, instrumentos MIDI y microfonos, activar lo
+copiado, volver a la version anterior y ver que falta. Por SSH se hace lo mismo con
+`rb3-recomp`:
 
 ```bash
 rb3-recomp estado
@@ -736,17 +739,31 @@ rb3-recomp revertir
 rb3-recomp version vanilla
 rb3-recomp resolucion 1440p
 rb3-recomp suavizado fxaa
+rb3-recomp jugadores
+rb3-recomp midi
+rb3-recomp microfonos
+rb3-recomp opciones
 ```
 
 - `resolucion`: `720p` (la original), `1440p` o `4k`. El juego solo admite multiplos
   enteros de 720p, asi que no hay 1080p exacto; la imagen se ajusta a la pantalla. En
   Windows, con una Radeon RX 6400, dio unos 60 FPS a 720p, 40 a 1440p y 6 a 4K.
 - `suavizado`: `ninguno`, `fxaa` o `fxaa-alto`.
+- `jugadores`: el perfil y el tipo de control de cada uno de los cuatro jugadores, y
+  crear, renombrar o quitar perfiles. Cada perfil tiene su propia partida en cada
+  version. Quitar un perfil no borra sus partidas.
+- `midi`: que entrada usan la bateria y el teclado, que nota toca cada pieza o boton (se
+  asigna tocando el instrumento o escribiendo el numero), la primera tecla de Pro Keys,
+  canal, golpe minimo y una prueba en vivo.
+- `microfonos`: hasta cuatro, con su volumen y una prueba de nivel.
+- `opciones`: volumen del juego y usar el teclado de la PC como control.
 
 Se aplican a Vanilla y a Deluxe la proxima vez que se abre el juego. Mientras no elijas
-nada, decide el `rb3.toml` que llego con el programa.
+nada, decide el `rb3.toml` que llego con el programa. Los perfiles y los ajustes de
+estos cuatro menus se guardan en `~/.local/share/rb3-recomp/ajustes.json`.
 
-Limitacion conocida: la bateria y el teclado MIDI del port solo funcionan en Windows.
+El DLC se instala desde tu PC, no desde el kiosko. MIDI y microfonos necesitan una
+compilacion del juego que los incluya en Linux.
 
 ## Uso Despues De Instalar Cage/foot
 
@@ -1070,6 +1087,7 @@ MiniArch/
 |   |-- kiosk_runtime.sh       # Prologo, menu y servicio comunes de los kioscos
 |   |-- clonehero.sh           # Clone Hero, Samba, updater y CSV
 |   |-- rb3_recomp.sh          # RB3 recompilado: share, rb3-recomp, menu y wrapper
+|   |-- rb3_recomp_ajustes.py  # RB3 recompilado: perfiles, MIDI, microfonos y volumen
 |   |-- rpcs3.sh               # RPCS3, firmware, Samba, wrapper y updater
 |   |-- yarg.sh                # YARG, settings, Samba, rendimiento y updater
 |   |-- customization.sh       # Mensajes, cursor, assets y scripts extra
@@ -1105,6 +1123,7 @@ MiniArch/
 |   |-- test_plymouth.bats
 |   |-- test_rpcs3.bats
 |   |-- test_rb3_recomp.bats
+|   |-- test_rb3_recomp_ajustes.bats
 |   |-- test_repo_hygiene.bats
 |   |-- test_drivers.bats
 |   |-- test_disk_safety.bats
@@ -1289,6 +1308,8 @@ ls -la ~/.local/share/rb3-recomp/logs
 - `Bus error` al abrir: `/dev/shm` no tiene espacio para la memoria de la consola
   emulada. Revisa `df -h /dev/shm`.
 - Si la ventana no aparece, prueba `RB3_RECOMP_VIDEO_DRIVER=x11` o `wayland`.
+- Si `rb3-recomp midi` no muestra el instrumento, revisa que aparezca en `aseqdump -l` y
+  que exista `/dev/snd/seq` (`sudo modprobe snd-seq`).
 
 ### Necesito ver la salida completa del instalador
 

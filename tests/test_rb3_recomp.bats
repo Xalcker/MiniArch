@@ -8,7 +8,8 @@ setup() {
     export LOG_FILE="$BATS_TEST_TMPDIR/install.log"
     W="$BATS_TEST_TMPDIR/w"
     export RB3_RECOMP_DIR="$W/share" RB3_RECOMP_DATA="$W/datos" RB3_RECOMP_REPOSO=0
-    export XDG_RUNTIME_DIR="$W/run"
+    export XDG_RUNTIME_DIR="$W/run" PYTHONDONTWRITEBYTECODE=1
+    export RB3_RECOMP_AJUSTES="$PWD/lib/rb3_recomp_ajustes.py"
     mkdir -p "$W/share"/{nuevo,disco/gen,tu5/gen,deluxe/gen,dlc} "$W/run" "$W/bin"
 
     source lib/common.sh
@@ -336,6 +337,47 @@ poner_juego() {
     [ "$("$T" suavizado)" = fxaa-alto ]
 }
 
+@test "los ajustes personales llegan al juego completos y antes que los de la linea de ordenes" {
+    poner_juego
+    poner_programa v1
+    "$T" activar
+    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
+    printf '#!/bin/bash\n[[ "$1" == argumentos && "$RB3_RECOMP_DATA" == "%s" ]] || exit 1\n%s\n' \
+        "$W/datos" 'printf "%s\n" "--players.p1_name=Ana Lopez" "--apu.gain=0.5"' > "$W/bin/ajustes"
+    chmod +x "$W/bin/ajustes"
+
+    RB3_RECOMP_AJUSTES="$W/bin/ajustes" run "$T" jugar deluxe --apu.gain=1
+    [ "$status" -eq 0 ]
+    [[ $'\n'"$output"$'\n' == *$'\n--players.p1_name=Ana Lopez\n--apu.gain=0.5\n'* ]]
+    [ "${lines[-1]}" = "--apu.gain=1" ]
+}
+
+@test "el juego abre aunque fallen los ajustes personales" {
+    poner_juego
+    poner_programa v1
+    "$T" activar
+    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
+    RB3_RECOMP_AJUSTES="$W/noexiste" run "$T" jugar vanilla
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"el juego abre sin ellos"* ]]
+    [[ "$output" == *"--title.game_root=$W/datos/assets/vanilla"* ]]
+}
+
+@test "el menu abre jugadores, MIDI, microfonos y opciones" {
+    local menu="$W/bin/kiosk-menu.sh" e n
+    local -a respuestas=()
+    install_rb3_recomp_template "${RB3_RECOMP_MENU_TEMPLATE//\/usr\/local\/bin\/rb3-recomp/$T}" "$menu"
+    printf '#!/bin/bash\necho "$1" >> "%s"\n' "$W/secciones" > "$W/bin/ajustes"
+    chmod +x "$W/bin/ajustes"
+    for e in "Jugadores y perfiles" "Instrumentos MIDI" "Microfonos" "Volumen del juego"; do
+        n="$(grep -E "^[0-9]+\) $e" "$menu" | cut -d')' -f1)"
+        respuestas+=("$n")
+    done
+    export TERM=xterm
+    printf '%s\n' "${respuestas[@]}" 5 | RB3_RECOMP_AJUSTES="$W/bin/ajustes" "$menu"
+    [ "$(tr '\n' ' ' < "$W/secciones")" = "jugadores midi microfonos opciones " ]
+}
+
 @test "jugar se niega si faltan archivos" {
     run "$T" jugar deluxe
     [ "$status" -ne 0 ]
@@ -395,6 +437,18 @@ correr_wrapper() {
 }
 
 # --- Instalador --------------------------------------------------------------
+
+@test "el instalador copia el programa de ajustes desde cualquier carpeta" {
+    local dir="$PWD"
+    install_rb3_recomp_template() { :; }
+    install() { printf '%s\n' "$@" > "$W/install.txt"; }
+    cd /
+    install_rb3_recomp_scripts
+    cd "$dir"
+    unset -f install
+    [ "$(sed -n 3p "$W/install.txt")" = "$dir/lib/rb3_recomp_ajustes.py" ]
+    [ "$(sed -n 4p "$W/install.txt")" = "/mnt/usr/local/bin/rb3-recomp-ajustes" ]
+}
 
 @test "el share pide clave por defecto y usa la carpeta configurada" {
     export SAMBA_CONF="$W/smb.conf" KIOSK_PASSWORD=clave
