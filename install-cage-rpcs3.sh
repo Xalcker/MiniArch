@@ -41,6 +41,7 @@ PLYMOUTH_THEME_NAME="${PLYMOUTH_THEME_NAME:-arch-cage}"
 PLYMOUTH_IMAGE_PATH="${PLYMOUTH_IMAGE_PATH:-./assets/plymouth-image.png}"
 PLYMOUTH_TARGET_RESOLUTION="${PLYMOUTH_TARGET_RESOLUTION:-1280x720}"
 CURSOR_PATH="${CURSOR_PATH:-./assets/cursor/}"
+CURSOR_HIDE_SECONDS="${CURSOR_HIDE_SECONDS:-3}"
 PLYMOUTH_ASSET_AVAILABLE="${PLYMOUTH_ASSET_AVAILABLE:-false}"
 RPCS3_URL="${RPCS3_URL:-}"
 RPCS3_API_URL="${RPCS3_API_URL:-https://api.github.com/repos/RPCS3/rpcs3-binaries-linux/releases/latest}"
@@ -180,6 +181,7 @@ ask_guided_configuration() {
     esac
 
     validate_kiosk_pipewire_quantum RPCS3_PIPEWIRE_QUANTUM "$RPCS3_PIPEWIRE_QUANTUM" || return 1
+    validate_cursor_hide_seconds || return 1
     validate_kiosk_zram || return 1
     validate_kiosk_audio_volume RPCS3_AUDIO_VOLUME "$RPCS3_AUDIO_VOLUME" || return 1
 
@@ -481,6 +483,7 @@ main() {
     install_kiosk_exit_hotkey "${RPCS3_EXIT_HOTKEY:-true}" RPCS3
 
     install_rpcs3_midi_config
+    install_rpcs3_cursor_config
     install_rpcs3_input_config
     install_rpcs3_pads_script
 

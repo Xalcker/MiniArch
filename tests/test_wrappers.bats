@@ -123,7 +123,7 @@ cage_app_calls() { grep -vc 'foot' "$W/cage.calls" || true; }
     gen_wrapper install_cage_wrapper run-yarg.sh /opt/YARG
     run_wrapper
     [[ "$output" == *"abriendo menu de mantenimiento"* ]]
-    grep -Fq -- "cage -- /usr/bin/foot /usr/local/bin/kiosk-menu.sh" "$W/cage.calls"
+    grep -Fq -- "cage -- /usr/bin/foot -o mouse.hide-when-typing=yes /usr/local/bin/kiosk-menu.sh" "$W/cage.calls"
 }
 
 @test "run-yarg.sh con menu 'restart' relanza YARG en lugar de abrir el menu" {

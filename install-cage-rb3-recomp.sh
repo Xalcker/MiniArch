@@ -41,6 +41,7 @@ PLYMOUTH_THEME_NAME="${PLYMOUTH_THEME_NAME:-arch-cage}"
 PLYMOUTH_IMAGE_PATH="${PLYMOUTH_IMAGE_PATH:-./assets/plymouth-image.png}"
 PLYMOUTH_TARGET_RESOLUTION="${PLYMOUTH_TARGET_RESOLUTION:-1280x720}"
 CURSOR_PATH="${CURSOR_PATH:-./assets/cursor/}"
+CURSOR_HIDE_SECONDS="${CURSOR_HIDE_SECONDS:-3}"
 PLYMOUTH_ASSET_AVAILABLE="${PLYMOUTH_ASSET_AVAILABLE:-false}"
 # Carpeta que se comparte por SMB (share RB3-Recomp). Vacio = /home/<usuario>/RB3-Recomp;
 # se resuelve en resolve_user_paths(), despues de preguntar el usuario kiosko. Debe
@@ -145,6 +146,7 @@ validate_rb3_recomp_config() {
 
     validate_kiosk_pipewire_quantum RB3_RECOMP_PIPEWIRE_QUANTUM "$RB3_RECOMP_PIPEWIRE_QUANTUM" || return 1
     validate_kiosk_audio_volume RB3_RECOMP_AUDIO_VOLUME "$RB3_RECOMP_AUDIO_VOLUME" || return 1
+    validate_cursor_hide_seconds || return 1
     validate_kiosk_zram
 }
 

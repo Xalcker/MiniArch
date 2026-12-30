@@ -12,7 +12,7 @@ install_cage_base_system() {
         sudo nano curl wget unzip git dbus file
         networkmanager grub efibootmgr samba cpupower inetutils
         mesa wayland xorg-xwayland cage foot
-        xorg-xcursorgen
+        xorg-xcursorgen unclutter
         ttf-dejavu
         vulkan-icd-loader egl-wayland
         vulkan-intel intel-media-driver
@@ -341,7 +341,7 @@ install_cage_wrapper() {
     install_kiosk_menu "YARG" "Volver a YARG" "$yarg_update_label" "/usr/local/bin/update-yarg"
 
     {
-        kiosk_wrapper_prelude "run-yarg" "/home/$KIOSK_USER" "${YARG_FORCE_SOFTWARE_RENDER:-false}" "${YARG_AUDIO_VOLUME-}" "${YARG_PIPEWIRE_QUANTUM-}"
+        kiosk_wrapper_prelude "run-yarg" "/home/$KIOSK_USER" "${YARG_FORCE_SOFTWARE_RENDER:-false}" "${YARG_AUDIO_VOLUME-}" "${YARG_PIPEWIRE_QUANTUM-}" "${CURSOR_HIDE_SECONDS:-3}"
         cat <<'WRAPPER'
 
 YARG_SCREEN_WIDTH="__YARG_SCREEN_WIDTH__"
@@ -402,7 +402,7 @@ while true; do
     if [[ -n "$YARG_BIN" ]]; then
         echo "Iniciando YARG: $YARG_BIN" >&2
         build_yarg_args
-        /usr/bin/cage -- "$YARG_BIN" "${YARG_ARGS[@]}" || \
+        run_in_cage "$YARG_BIN" "${YARG_ARGS[@]}" || \
             echo "Aviso: YARG/Cage termino con codigo $?" >&2
     else
         echo "No se encontro YARG en /opt/YARG; abriendo menu de mantenimiento." >&2
@@ -421,7 +421,7 @@ while true; do
     esac
 
     echo "run-yarg: abriendo menu de mantenimiento" >&2
-    /usr/bin/cage -- /usr/bin/foot /usr/local/bin/kiosk-menu.sh || \
+    /usr/bin/cage -- /usr/bin/foot -o mouse.hide-when-typing=yes /usr/local/bin/kiosk-menu.sh || \
         echo "Aviso: menu de mantenimiento termino con codigo $?" >&2
 done
 WRAPPER

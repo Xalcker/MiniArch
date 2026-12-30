@@ -52,6 +52,8 @@ Configuracion y experiencia de instalacion:
 - Imagen de Plymouth por camino y resolucion (`select_plymouth_image`, assets
   `yarg_*`, `clonehero_*` y `plymouth-image_*`, con `PLYMOUTH_TARGET_RESOLUTION`).
 - Cursor personalizado `MiniArchPick` (guitar pick) generado con `xcursorgen`.
+- El cursor se oculta en los juegos tras `CURSOR_HIDE_SECONDS` segundos sin moverse
+  (3 por defecto) y al teclear en los menus de `foot`.
 - Opcion de actualizacion en el menu de mantenimiento: `Actualizar YARG Stable`
   o `Actualizar YARG Nightly`, `Actualizar Clone Hero` y `Actualizar RPCS3`.
 - Selector de disco con lista de discos, etiqueta de USB/removibles y
