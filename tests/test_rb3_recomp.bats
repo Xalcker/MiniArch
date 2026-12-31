@@ -399,6 +399,42 @@ poner_juego() {
     [ "$("$T" fsr)" = si ]
 }
 
+@test "el idioma elegido llega al juego en las dos versiones" {
+    local v
+    poner_juego
+    poner_programa v1
+    "$T" activar
+    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
+
+    # Sin elegir nada manda rb3.toml.
+    run "$T" jugar vanilla
+    [ "$status" -eq 0 ]
+    [[ "$output" != *"user_language"* ]]
+
+    [ "$("$T" idioma espanol)" = espanol ]
+    for v in vanilla deluxe; do
+        run "$T" jugar "$v"
+        [[ "$output" == *"--kernel.user_language=5"* ]]
+    done
+    "$T" estado | grep -q "Idioma del juego: *espanol"
+
+    run "$T" idioma japones
+    [ "$status" -eq 2 ]
+    [ "$("$T" idioma)" = espanol ]
+}
+
+@test "el menu cambia el idioma del juego" {
+    local menu="$W/bin/kiosk-menu.sh" i
+    install_rb3_recomp_template "${RB3_RECOMP_MENU_TEMPLATE//\/usr\/local\/bin\/rb3-recomp/$T}" "$menu"
+    i="$(grep -oE '^[0-9]+\) Cambiar idioma' "$menu" | cut -d')' -f1)"
+    export TERM=xterm
+
+    printf '%s\n' "$i" 1 "" 5 | "$menu"
+    [ "$("$T" idioma)" = espanol ]
+    printf '%s\n' "$i" 2 "" 5 | "$menu"
+    [ "$("$T" idioma)" = ingles ]
+}
+
 @test "los ajustes personales llegan al juego completos y antes que los de la linea de ordenes" {
     poner_juego
     poner_programa v1

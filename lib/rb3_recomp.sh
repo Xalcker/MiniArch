@@ -107,6 +107,8 @@ read -r -d '' RB3_RECOMP_TOOL_TEMPLATE <<'TEMPLATE' || true
 #   resolucion [valor]  muestra o cambia la resolucion: 720p, 1440p o 4k
 #   suavizado [valor]   muestra o cambia el suavizado de bordes: ninguno, fxaa o fxaa-alto
 #   fsr [si|no]         muestra o cambia el escalado FSR 1.0 (si el programa lo incluye)
+#   idioma [valor]      muestra o cambia el idioma del juego: ingles, espanol, frances,
+#                       aleman o italiano
 #   jugadores           menu de jugadores y perfiles
 #   midi               menu de bateria y teclado MIDI
 #   microfonos          menu de microfonos
@@ -339,7 +341,7 @@ version_elegida() {
     esac
 }
 
-# --- Video -------------------------------------------------------------------
+# --- Video e idioma ----------------------------------------------------------
 
 # Imprime las opciones de ReXGlue para un ajuste y su valor; falla si no existe.
 opciones_de_video() {
@@ -353,6 +355,12 @@ opciones_de_video() {
         suavizado:fxaa-alto) echo --gpu.xenos.swap_post_effect=fxaa_extreme ;;
         fsr:si) echo --gpu.xenos.present_fsr=true ;;
         fsr:no) echo --gpu.xenos.present_fsr=false ;;
+        # El numero es el identificador de idioma de la consola (XLanguage).
+        idioma:ingles) echo --kernel.user_language=1 ;;
+        idioma:aleman) echo --kernel.user_language=3 ;;
+        idioma:frances) echo --kernel.user_language=4 ;;
+        idioma:espanol) echo --kernel.user_language=5 ;;
+        idioma:italiano) echo --kernel.user_language=6 ;;
         *) return 1 ;;
     esac
 }
@@ -403,6 +411,7 @@ estado() {
     echo "Al arrancar abre:  $(version_elegida)"
     echo "Resolucion:        $(ajustar_video resolucion)"
     echo "Suavizado:         $(ajustar_video suavizado)"
+    echo "Idioma del juego:  $(ajustar_video idioma)"
     if admite_fsr; then
         echo "FSR:               $(ajustar_video fsr)"
     else
@@ -491,7 +500,7 @@ jugar() {
         "--ui.title=$titulo"
         "--ui.fullscreen=true"
     )
-    for ajuste in resolucion suavizado fsr; do
+    for ajuste in resolucion suavizado fsr idioma; do
         # Lo elegido se conserva aunque se revierta a un programa sin FSR.
         if [[ "$ajuste" == "fsr" ]] && ! admite_fsr; then continue; fi
         valor="$(video_elegido "$ajuste")"
@@ -553,10 +562,10 @@ case "$orden" in
         fi
         version_elegida
         ;;
-    resolucion|suavizado|fsr) ajustar_video "$orden" "$@" ;;
+    resolucion|suavizado|fsr|idioma) ajustar_video "$orden" "$@" ;;
     jugadores|midi|microfonos|opciones) ajustes "$orden" ;;
     *)
-        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | resolucion [720p|1440p|4k] | suavizado [ninguno|fxaa|fxaa-alto] | fsr [si|no] | jugadores | midi | microfonos | opciones | listo <version> | jugar <version> | esperar" >&2
+        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | resolucion [720p|1440p|4k] | suavizado [ninguno|fxaa|fxaa-alto] | fsr [si|no] | idioma [ingles|espanol|frances|aleman|italiano] | jugadores | midi | microfonos | opciones | listo <version> | jugar <version> | esperar" >&2
         exit 2
         ;;
 esac
@@ -638,6 +647,10 @@ RB3_RECOMP_MENU_TEMPLATE="$(kiosk_menu_script "Rock Band 3" "Volver al juego" "A
     --extra-code '            elegir_video fsr "FSR 1.0" \
                 "Mejora la imagen al agrandarla a la pantalla. Si el juego ya se dibuja mas grande que la pantalla, no hace nada." \
                 no "No (por defecto)" si "Si"' \
+    --extra-label "Cambiar idioma del juego" \
+    --extra-code '            elegir_video idioma "Idioma del juego" \
+                "Cambia los textos del juego. Este menu sigue en espanol." \
+                espanol "Espanol" ingles "Ingles" frances "Frances" aleman "Aleman" italiano "Italiano"' \
     --extra-label "Jugadores y perfiles" \
     --extra-code '            abrir_ajustes jugadores' \
     --extra-label "Instrumentos MIDI" \
