@@ -753,7 +753,7 @@ actualiza solo: conserva los de la version de MiniArch con la que se instalo.
 ### Menu Y Comandos
 
 El menu de mantenimiento permite jugar Vanilla o Deluxe, cambiar la resolucion, el
-suavizado y FSR, elegir jugadores, perfiles, instrumentos MIDI y microfonos, activar lo
+suavizado, FSR y el idioma del juego, elegir jugadores, perfiles, instrumentos MIDI y microfonos, activar lo
 copiado, volver a la version anterior y ver que falta. Por SSH se hace lo mismo con
 `rb3-recomp`:
 
@@ -765,6 +765,7 @@ rb3-recomp version vanilla
 rb3-recomp resolucion 1440p
 rb3-recomp suavizado fxaa
 rb3-recomp fsr si
+rb3-recomp idioma espanol
 rb3-recomp jugadores
 rb3-recomp midi
 rb3-recomp microfonos
@@ -778,6 +779,8 @@ rb3-recomp opciones
 - `fsr`: `no` o `si`. FSR 1.0 mejora la imagen al agrandarla a la pantalla (720p en una
   pantalla de 1080p); si el juego ya se dibuja mas grande que la pantalla (1440p o 4k en
   1080p) no hace nada. Requiere un programa compilado con FSR.
+- `idioma`: `ingles`, `espanol`, `frances`, `aleman` o `italiano`. Es el idioma de los
+  textos del juego, no el del menu del kiosko.
 - `jugadores`: el perfil y el tipo de control de cada uno de los cuatro jugadores, y
   crear, renombrar o quitar perfiles. Cada perfil tiene su propia partida en cada
   version. Quitar un perfil no borra sus partidas.
