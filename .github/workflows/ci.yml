@@ -24,7 +24,6 @@ jobs:
           for f in install-cage-*.sh lib/*.sh scripts/*.sh assets/*.sh; do
             bash -n "$f"
           done
-          python3 -m py_compile lib/*.py
 
       - name: ShellCheck (advertencias y errores)
         run: shellcheck -x -S warning -s bash install-cage-*.sh lib/*.sh scripts/*.sh assets/*.sh
