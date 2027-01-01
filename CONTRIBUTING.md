@@ -8,7 +8,7 @@ instalacion basados en Cage:
   `lib/clonehero.sh`.
 - Cage/RPCS3: `install-cage-rpcs3.sh`, `lib/cage.sh`, `lib/rpcs3.sh`.
 - Cage/Rock Band 3 recompilado: `install-cage-rb3-recomp.sh`, `lib/cage.sh`,
-  `lib/rb3_recomp.sh`, `lib/rb3_recomp_ajustes.py`.
+  `lib/rb3_recomp.sh`.
 - Cage/foot: `install-cage-kiosk.sh`.
 
 Cuando cambies modulos compartidos en `lib/`, revisa todos los caminos.
@@ -60,8 +60,6 @@ Mantener responsabilidades claras:
   updater.
 - `rb3_recomp.sh`: carpeta compartida, comando `rb3-recomp`, menu y wrapper de Rock
   Band 3 recompilado. No agregues archivos del juego, su arte ni codigo generado.
-- `rb3_recomp_ajustes.py`: menus de jugadores, perfiles, MIDI, microfonos y volumen
-  de Rock Band 3 recompilado.
 - `customization.sh`: limpieza visual, cursor y assets.
 - `finalization.sh`: red, SSH opcional y desmontaje.
 

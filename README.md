@@ -58,8 +58,6 @@ compartidos de `lib/` y mueve lo especifico a:
 - `lib/rb3_recomp.sh`: carpeta compartida, comando `rb3-recomp` (valida, activa,
   revierte y abre el juego recompilado), menu y wrapper
   `/usr/local/bin/run-rb3-recomp.sh`.
-- `lib/rb3_recomp_ajustes.py`: menus de jugadores, perfiles, MIDI, microfonos y volumen de
-  Rock Band 3 recompilado (`/usr/local/bin/rb3-recomp-ajustes`).
 
 `install-cage-kiosk.sh` conserva el particionado, GRUB, Plymouth opcional,
 red y limpieza del instalador, pero arranca directamente `foot` dentro de Cage.
@@ -711,6 +709,7 @@ Copia los archivos a `\\minirb3\RB3-Recomp` (usuario y password del kiosko) o po
 | `tu5` | `default.xex` y `gen/patch_xbox*` del Title Update 5 (Vanilla) |
 | `deluxe` | `default.xex` y `gen/patch_xbox*` de Rock Band 3 Deluxe |
 | `dlc` | DLC ya instalado (opcional) |
+| `launcher` | El launcher grafico del juego (lo manda `kiosko.py`) |
 
 `disco` se copia una sola vez: Vanilla y Deluxe se arman con enlaces duros, sin
 duplicar los archivos grandes. Basta con `tu5` o `deluxe` para jugar esa version.
@@ -747,55 +746,36 @@ La version que habia queda guardada y se recupera desde el menu o con
 `~/.local/share/rb3-recomp`, asi que actualizar no los borra.
 
 Esto actualiza el juego, no los menus ni los scripts de MiniArch (`rb3-recomp`,
-`rb3-recomp-ajustes`, `kiosk-menu.sh` y `run-rb3-recomp.sh`). Un kiosko instalado no los
+`kiosk-menu.sh` y `run-rb3-recomp.sh`). Un kiosko instalado no los
 actualiza solo: conserva los de la version de MiniArch con la que se instalo.
 
 ### Menu Y Comandos
 
-El menu de mantenimiento permite jugar Vanilla o Deluxe, cambiar la resolucion, el
-suavizado, FSR y el idioma del juego, elegir jugadores, perfiles, instrumentos MIDI y microfonos, activar lo
-copiado, volver a la version anterior y ver que falta. Por SSH se hace lo mismo con
-`rb3-recomp`:
+El menu de mantenimiento abre el launcher, activa lo copiado, vuelve a la version
+anterior y muestra que falta. Por SSH:
 
 ```bash
 rb3-recomp estado
 rb3-recomp activar --forzar
 rb3-recomp revertir
 rb3-recomp version vanilla
-rb3-recomp resolucion 1440p
-rb3-recomp suavizado fxaa
-rb3-recomp fsr si
-rb3-recomp idioma espanol
-rb3-recomp jugadores
-rb3-recomp midi
-rb3-recomp microfonos
-rb3-recomp opciones
 ```
 
-- `resolucion`: `720p` (la original), `1440p` o `4k`. El juego solo admite multiplos
-  enteros de 720p, asi que no hay 1080p exacto; la imagen se ajusta a la pantalla. En
-  Windows, con una Radeon RX 6400, dio unos 60 FPS a 720p, 40 a 1440p y 6 a 4K.
-- `suavizado`: `ninguno`, `fxaa` o `fxaa-alto`.
-- `fsr`: `no` o `si`. FSR 1.0 mejora la imagen al agrandarla a la pantalla (720p en una
-  pantalla de 1080p); si el juego ya se dibuja mas grande que la pantalla (1440p o 4k en
-  1080p) no hace nada. Requiere un programa compilado con FSR.
-- `idioma`: `ingles`, `espanol`, `frances`, `aleman` o `italiano`. Es el idioma de los
-  textos del juego, no el del menu del kiosko.
-- `jugadores`: el perfil y el tipo de control de cada uno de los cuatro jugadores, y
-  crear, renombrar o quitar perfiles. Cada perfil tiene su propia partida en cada
-  version. Quitar un perfil no borra sus partidas.
-- `midi`: que entrada usan la bateria y el teclado, que nota toca cada pieza o boton (se
-  asigna tocando el instrumento o escribiendo el numero), la primera tecla de Pro Keys,
-  canal, golpe minimo y una prueba en vivo.
-- `microfonos`: hasta cuatro, con su volumen y una prueba de nivel.
-- `opciones`: volumen del juego y usar el teclado de la PC como control.
+### Launcher
 
-Se aplican a Vanilla y a Deluxe la proxima vez que se abre el juego. Mientras no elijas
-nada, decide el `rb3.toml` que llego con el programa. Los perfiles y los ajustes de
-estos cuatro menus se guardan en `~/.local/share/rb3-recomp/ajustes.json`.
+Es el mismo launcher grafico del juego: version (Vanilla o Deluxe), resolucion,
+suavizado, FSR, idioma, volumen, jugadores y perfiles, DLC, MIDI y microfonos. Se
+maneja con raton y teclado, se ajusta a la pantalla de 720p a 4K, `Jugar` lo cierra y
+abre el juego, y `Volver al menu` regresa al menu de mantenimiento.
 
-El DLC se instala desde tu PC, no desde el kiosko. MIDI y microfonos necesitan una
-compilacion del juego que los incluya en Linux.
+No viene con MiniArch: lo manda `uv run kiosko.py enviar programa` (o `enviar` a
+secas) desde el repo del juego. La primera vez que se abre descarga sus dependencias
+con `uv`, asi que necesita internet. Los ajustes se guardan en
+`~/.local/share/rb3-recomp/lanzador/launcher.json`; la primera vez toma lo que habias
+elegido en el menu de texto de versiones anteriores. Mientras no elijas nada, decide
+el `rb3.toml` que llego con el programa.
+
+MIDI y microfonos necesitan una compilacion del juego que los incluya en Linux.
 
 ## Uso Despues De Instalar Cage/foot
 
@@ -1131,7 +1111,6 @@ MiniArch/
 |   |-- kiosk_runtime.sh       # Prologo, menu y servicio comunes de los kioscos
 |   |-- clonehero.sh           # Clone Hero, Samba, updater y CSV
 |   |-- rb3_recomp.sh          # RB3 recompilado: share, rb3-recomp, menu y wrapper
-|   |-- rb3_recomp_ajustes.py  # RB3 recompilado: perfiles, MIDI, microfonos y volumen
 |   |-- rpcs3.sh               # RPCS3, firmware, Samba, wrapper y updater
 |   |-- yarg.sh                # YARG, settings, Samba, rendimiento y updater
 |   |-- customization.sh       # Mensajes, cursor, assets y scripts extra
@@ -1168,7 +1147,6 @@ MiniArch/
 |   |-- test_plymouth.bats
 |   |-- test_rpcs3.bats
 |   |-- test_rb3_recomp.bats
-|   |-- test_rb3_recomp_ajustes.bats
 |   |-- test_repo_hygiene.bats
 |   |-- test_drivers.bats
 |   |-- test_disk_safety.bats
@@ -1363,7 +1341,7 @@ ls -la ~/.local/share/rb3-recomp/logs
 - Si la ventana no aparece, prueba `RB3_RECOMP_VIDEO_DRIVER="x11"` o `"wayland"`. En un
   kiosko ya instalado se cambia en `/usr/local/bin/run-rb3-recomp.sh`, no en `.env`, y se
   aplica con `sudo systemctl restart cage-kiosk.service`.
-- Si `rb3-recomp midi` no muestra el instrumento, revisa que aparezca en `aseqdump -l` y
+- Si la seccion MIDI del launcher no muestra el instrumento, revisa que aparezca en `aseqdump -l` y
   que exista `/dev/snd/seq` (`sudo modprobe snd-seq`).
 
 ### Necesito ver la salida completa del instalador
