@@ -9,7 +9,6 @@ setup() {
     W="$BATS_TEST_TMPDIR/w"
     export RB3_RECOMP_DIR="$W/share" RB3_RECOMP_DATA="$W/datos" RB3_RECOMP_REPOSO=0
     export XDG_RUNTIME_DIR="$W/run" PYTHONDONTWRITEBYTECODE=1
-    export RB3_RECOMP_AJUSTES="$PWD/lib/rb3_recomp_ajustes.py"
     mkdir -p "$W/share"/{nuevo,disco/gen,tu5/gen,deluxe/gen,dlc} "$W/run" "$W/bin"
 
     source lib/common.sh
@@ -276,204 +275,103 @@ poner_juego() {
     [[ "$output" != *"vfs_overlay"* ]]
 }
 
-@test "resolucion y suavizado se guardan y llegan al juego en las dos versiones" {
-    local v
+# Un launcher falso: anota como lo llaman y responde como el de verdad.
+poner_launcher() {
+    mkdir -p "$W/share/launcher"
+    cat > "$W/share/launcher/launcher_kiosko.py" <<'PY'
+import sys
+from pathlib import Path
+
+aqui = Path(__file__).parent
+orden, *args = sys.argv[1:]
+if orden == "preparar":
+    (aqui / "launcher.json").touch()
+    (aqui / "preparado").write_text(" ".join(args))
+elif orden == "argumentos":
+    print("--players.p1_name=Ana Lopez\n--apu.gain=0.5")
+elif orden == "version":
+    archivo = aqui / "version"
+    if args:
+        archivo.write_text(args[0])
+    print(archivo.read_text() if archivo.exists() else "deluxe")
+PY
+}
+
+# uv falso: guarda con que lo llamaron y termina con el codigo $1.
+poner_uv() {
+    printf '#!/bin/bash\necho "$PWD $RB3_LAUNCHER_KIOSKO $*" > "%s"\nexit %s\n' "$W/uv.txt" "$1" > "$W/bin/uv"
+    chmod +x "$W/bin/uv"
+}
+
+@test "lo elegido en el launcher llega al juego antes que la linea de ordenes" {
     poner_juego
     poner_programa v1
+    poner_launcher
     "$T" activar
     printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
 
-    # Sin elegir nada manda rb3.toml.
-    run "$T" jugar vanilla
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"--gpu."* ]]
-
-    [ "$("$T" resolucion 1440p)" = 1440p ]
-    [ "$("$T" suavizado fxaa-alto)" = fxaa-alto ]
-    for v in vanilla deluxe; do
-        run "$T" jugar "$v" --gpu.driver=null
-        [ "$status" -eq 0 ]
-        [[ "$output" == *"--gpu.resolution_scale_x=2"* ]]
-        [[ "$output" == *"--gpu.resolution_scale_y=2"* ]]
-        [[ "$output" == *"--gpu.xenos.swap_post_effect=fxaa_extreme"* ]]
-        [[ "$output" == *"--ui.fullscreen=true"* ]]
-        [ "${lines[-1]}" = "--gpu.driver=null" ]
-    done
-    "$T" estado | grep -q "Resolucion: *1440p"
-
-    # Volver a 720p se manda de forma explicita, por si rb3.toml pide otra cosa.
-    "$T" resolucion 720p
-    run "$T" jugar vanilla
-    [[ "$output" == *"--gpu.resolution_scale_x=1"* ]]
-}
-
-@test "resolucion y suavizado rechazan valores invalidos y toleran un archivo danado" {
-    [[ "$("$T" resolucion)" == "sin elegir"* ]]
-    "$T" resolucion 4k
-    run "$T" resolucion 1080p
-    [ "$status" -eq 2 ]
-    [ "$("$T" resolucion)" = 4k ]
-    run "$T" suavizado ""
-    [ "$status" -eq 2 ]
-    echo basura > "$W/datos/resolucion"
-    [[ "$("$T" resolucion)" == "sin elegir"* ]]
-}
-
-@test "el menu cambia la resolucion y el suavizado" {
-    local menu="$W/bin/kiosk-menu.sh" r s
-    install_rb3_recomp_template "${RB3_RECOMP_MENU_TEMPLATE//\/usr\/local\/bin\/rb3-recomp/$T}" "$menu"
-    r="$(grep -oE '^[0-9]+\) Cambiar resolucion' "$menu" | cut -d')' -f1)"
-    s="$(grep -oE '^[0-9]+\) Cambiar suavizado' "$menu" | cut -d')' -f1)"
-    export TERM=xterm
-
-    # Opcion del menu, valor y Enter para la pausa; 5 vuelve al juego.
-    printf '%s\n' "$r" 2 "" "$s" 3 "" 5 | "$menu"
-    [ "$("$T" resolucion)" = 1440p ]
-    [ "$("$T" suavizado)" = fxaa-alto ]
-
-    # Enter y una opcion invalida no cambian nada.
-    printf '%s\n' "$r" "" "$s" 9 "" 5 | "$menu"
-    [ "$("$T" resolucion)" = 1440p ]
-    [ "$("$T" suavizado)" = fxaa-alto ]
-}
-
-@test "fsr llega al juego solo si se eligio y manda en los dos sentidos" {
-    poner_juego
-    poner_programa v1
-    "$T" activar
-    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
-    echo present_fsr > "$W/datos/app/librexgpu-xenos-vulkan.so"
-
-    run "$T" jugar vanilla
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"present_fsr"* ]]
-
-    [ "$("$T" fsr si)" = si ]
-    run "$T" jugar vanilla
-    [[ "$output" == *"--gpu.xenos.present_fsr=true"* ]]
-    "$T" estado | grep -q "FSR: *si"
-
-    [ "$("$T" fsr no)" = no ]
-    run "$T" jugar deluxe
-    [[ "$output" == *"--gpu.xenos.present_fsr=false"* ]]
-
-    run "$T" fsr quizas
-    [ "$status" -eq 2 ]
-    [ "$("$T" fsr)" = no ]
-}
-
-@test "fsr no se ofrece si el programa activo no lo incluye" {
-    poner_juego
-    poner_programa v1
-    "$T" activar
-    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
-    echo sin-soporte > "$W/datos/app/librexgpu-xenos-vulkan.so"
-
-    run "$T" fsr si
-    [ "$status" -eq 1 ]
-    [[ "$output" == *"actualizar el programa"* ]]
-    [ ! -e "$W/datos/fsr" ]
-    "$T" estado | grep -q "FSR: *hace falta actualizar"
-
-    # Lo elegido antes de revertir el programa no se le pasa al que no lo admite.
-    echo si > "$W/datos/fsr"
-    run "$T" jugar vanilla
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"present_fsr"* ]]
-}
-
-@test "el menu cambia FSR o avisa que hay que actualizar" {
-    local menu="$W/bin/kiosk-menu.sh" f
-    install_rb3_recomp_template "${RB3_RECOMP_MENU_TEMPLATE//\/usr\/local\/bin\/rb3-recomp/$T}" "$menu"
-    f="$(grep -oE '^[0-9]+\) Cambiar FSR' "$menu" | cut -d')' -f1)"
-    export TERM=xterm
-
-    # Sin soporte solo muestra el aviso y una pausa.
-    printf '%s\n' "$f" "" 5 | "$menu" > "$W/salida" 2>&1
-    grep -q "actualizar el programa" "$W/salida"
-    [ ! -e "$W/datos/fsr" ]
-
-    mkdir -p "$W/datos/app"
-    echo present_fsr > "$W/datos/app/librexgpu-xenos-vulkan.so"
-    printf '%s\n' "$f" 2 "" 5 | "$menu"
-    [ "$("$T" fsr)" = si ]
-}
-
-@test "el idioma elegido llega al juego en las dos versiones" {
-    local v
-    poner_juego
-    poner_programa v1
-    "$T" activar
-    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
-
-    # Sin elegir nada manda rb3.toml.
-    run "$T" jugar vanilla
-    [ "$status" -eq 0 ]
-    [[ "$output" != *"user_language"* ]]
-
-    [ "$("$T" idioma espanol)" = espanol ]
-    for v in vanilla deluxe; do
-        run "$T" jugar "$v"
-        [[ "$output" == *"--kernel.user_language=5"* ]]
-    done
-    "$T" estado | grep -q "Idioma del juego: *espanol"
-
-    run "$T" idioma japones
-    [ "$status" -eq 2 ]
-    [ "$("$T" idioma)" = espanol ]
-}
-
-@test "el menu cambia el idioma del juego" {
-    local menu="$W/bin/kiosk-menu.sh" i
-    install_rb3_recomp_template "${RB3_RECOMP_MENU_TEMPLATE//\/usr\/local\/bin\/rb3-recomp/$T}" "$menu"
-    i="$(grep -oE '^[0-9]+\) Cambiar idioma' "$menu" | cut -d')' -f1)"
-    export TERM=xterm
-
-    printf '%s\n' "$i" 1 "" 5 | "$menu"
-    [ "$("$T" idioma)" = espanol ]
-    printf '%s\n' "$i" 2 "" 5 | "$menu"
-    [ "$("$T" idioma)" = ingles ]
-}
-
-@test "los ajustes personales llegan al juego completos y antes que los de la linea de ordenes" {
-    poner_juego
-    poner_programa v1
-    "$T" activar
-    printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
-    printf '#!/bin/bash\n[[ "$1" == argumentos && "$RB3_RECOMP_DATA" == "%s" ]] || exit 1\n%s\n' \
-        "$W/datos" 'printf "%s\n" "--players.p1_name=Ana Lopez" "--apu.gain=0.5"' > "$W/bin/ajustes"
-    chmod +x "$W/bin/ajustes"
-
-    RB3_RECOMP_AJUSTES="$W/bin/ajustes" run "$T" jugar deluxe --apu.gain=1
+    run "$T" jugar deluxe --apu.gain=1
     [ "$status" -eq 0 ]
     [[ $'\n'"$output"$'\n' == *$'\n--players.p1_name=Ana Lopez\n--apu.gain=0.5\n'* ]]
+    [[ "$output" == *"--ui.fullscreen=true"* ]]
     [ "${lines[-1]}" = "--apu.gain=1" ]
+    [ "$(cat "$W/datos/lanzador/preparado")" = "$W/datos $W/share deluxe" ]
 }
 
-@test "el juego abre aunque fallen los ajustes personales" {
+@test "el juego abre sin launcher o aunque fallen sus ajustes" {
     poner_juego
     poner_programa v1
     "$T" activar
     printf '#!/bin/bash\nprintf "%%s\\n" "$@"\n' > "$W/datos/app/rb3"
-    RB3_RECOMP_AJUSTES="$W/noexiste" run "$T" jugar vanilla
+
+    run "$T" jugar vanilla
     [ "$status" -eq 0 ]
-    [[ "$output" == *"el juego abre sin ellos"* ]]
+    [[ "$output" == *"sin launcher"* ]]
     [[ "$output" == *"--title.game_root=$W/datos/assets/vanilla"* ]]
+
+    mkdir -p "$W/share/launcher"
+    echo 'raise SystemExit(1)' > "$W/share/launcher/launcher_kiosko.py"
+    run "$T" jugar vanilla
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"sin launcher"* ]]
 }
 
-@test "el menu abre jugadores, MIDI, microfonos y opciones" {
-    local menu="$W/bin/kiosk-menu.sh" e n
-    local -a respuestas=()
+@test "launcher abre en modo kiosko y devuelve el codigo con que termina" {
+    poner_launcher
+    poner_uv 10
+    PATH="$W/bin:$PATH" run "$T" launcher
+    [ "$status" -eq 10 ]
+    [ "$(cat "$W/uv.txt")" = "$W/datos/lanzador 1 run --script launcher_visual.py" ]
+}
+
+@test "launcher avisa si no se ha mandado desde la PC" {
+    run "$T" launcher
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"kiosko.py enviar programa"* ]]
+}
+
+@test "la version la guarda el launcher cuando ya esta" {
+    poner_launcher
+    poner_uv 0
+    PATH="$W/bin:$PATH" "$T" launcher
+    [ "$("$T" version vanilla)" = vanilla ]
+    [ "$(cat "$W/datos/lanzador/version")" = vanilla ]
+}
+
+@test "el menu abre el launcher y con Jugar regresa al juego" {
+    local menu="$W/bin/kiosk-menu.sh" n
     install_rb3_recomp_template "${RB3_RECOMP_MENU_TEMPLATE//\/usr\/local\/bin\/rb3-recomp/$T}" "$menu"
-    printf '#!/bin/bash\necho "$1" >> "%s"\n' "$W/secciones" > "$W/bin/ajustes"
-    chmod +x "$W/bin/ajustes"
-    for e in "Jugadores y perfiles" "Instrumentos MIDI" "Microfonos" "Volumen del juego"; do
-        n="$(grep -E "^[0-9]+\) $e" "$menu" | cut -d')' -f1)"
-        respuestas+=("$n")
-    done
+    n="$(grep -oE '^[0-9]+\) Abrir el launcher' "$menu" | cut -d')' -f1)"
+    ! grep -qE 'resolucion|MIDI"|Jugar Rock Band' "$menu"
+    poner_launcher
     export TERM=xterm
-    printf '%s\n' "${respuestas[@]}" 5 | RB3_RECOMP_AJUSTES="$W/bin/ajustes" "$menu"
-    [ "$(tr '\n' ' ' < "$W/secciones")" = "jugadores midi microfonos opciones " ]
+
+    # Con 10 el menu termina solo.
+    poner_uv 10
+    printf '%s\n' "$n" | PATH="$W/bin:$PATH" "$menu"
+    # "Volver al menu": sigue ahi hasta que se elige volver al juego.
+    poner_uv 0
+    printf '%s\n' "$n" 5 | PATH="$W/bin:$PATH" "$menu"
 }
 
 @test "el menu muestra la carpeta de red con dos barras al inicio" {
@@ -542,18 +440,6 @@ correr_wrapper() {
 }
 
 # --- Instalador --------------------------------------------------------------
-
-@test "el instalador copia el programa de ajustes desde cualquier carpeta" {
-    local dir="$PWD"
-    install_rb3_recomp_template() { :; }
-    install() { printf '%s\n' "$@" > "$W/install.txt"; }
-    cd /
-    install_rb3_recomp_scripts
-    cd "$dir"
-    unset -f install
-    [ "$(sed -n 3p "$W/install.txt")" = "$dir/lib/rb3_recomp_ajustes.py" ]
-    [ "$(sed -n 4p "$W/install.txt")" = "/mnt/usr/local/bin/rb3-recomp-ajustes" ]
-}
 
 @test "el share pide clave por defecto y usa la carpeta configurada" {
     export SAMBA_CONF="$W/smb.conf" KIOSK_PASSWORD=clave

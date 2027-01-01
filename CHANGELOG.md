@@ -17,8 +17,8 @@ Caminos de instalacion:
   (Xbox 360) recompilado con ReXGlue en otra PC. El comando `rb3-recomp` valida la
   copia con `SHA256SUMS`, la activa conservando la version anterior y arma Vanilla y
   Deluxe con enlaces duros. Incluye share Samba `RB3-Recomp` con password, pantalla
-  de espera con lo que falta, menu de mantenimiento (resolucion, suavizado, FSR, idioma del juego, jugadores y
-  perfiles, instrumentos MIDI, microfonos y volumen) y fondo de arranque opcional
+  de espera con lo que falta, menu de mantenimiento con el launcher grafico del juego
+  (se ajusta de 720p a 4K) y fondo de arranque opcional
   sacado de tu copia del juego (`assets/rb3recomp_1080p.png`, sin versionar).
 - Camino Cage/RPCS3 (`install-cage-rpcs3.sh`, `lib/rpcs3.sh`): Arch Linux + Cage
   + RPCS3 (AppImage extraido a `/opt/RPCS3`, sin FUSE) con arranque directo de

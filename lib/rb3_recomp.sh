@@ -4,8 +4,6 @@ if ! declare -F run_quiet >/dev/null; then
     run_quiet() { "$@"; }
 fi
 
-RB3_RECOMP_LIB_DIR="$(cd "${BASH_SOURCE[0]%/*}" && pwd)"
-
 # Menu, prologo del wrapper y servicio comunes a los kioscos Cage.
 if ! declare -F kiosk_wrapper_prelude >/dev/null; then
     source "${BASH_SOURCE[0]%/*}/kiosk_runtime.sh"
@@ -20,6 +18,7 @@ fi
 #   tu5/     default.xex y gen/patch_xbox* del Title Update 5 (Vanilla)
 #   deluxe/  default.xex y gen/patch_xbox* de Rock Band 3 Deluxe
 #   dlc/     DLC ya instalado con dlc.py
+#   launcher/  launcher grafico del juego (lo manda kiosko.py junto con el programa)
 #
 # Datos propios del kiosko (~/.local/share/rb3-recomp, fuera del share): la version
 # activa y la anterior, las carpetas armadas de cada juego, partidas y registros.
@@ -31,9 +30,11 @@ install_rb3_recomp_dependencies() {
     repair_chroot_ca_certificates || return 1
 
     # libx11/libxcb/wayland: el modulo grafico de ReXGlue no carga sin ellas.
-    # python y alsa-utils (aseqdump): menus de perfiles, MIDI y microfonos.
+    # uv, python y lo que pide la ventana Qt: el launcher del juego.
     if ! run_quiet arch-chroot /mnt pacman -S --needed --noconfirm \
-        libx11 libxcb wayland libxkbcommon alsa-plugins alsa-utils pipewire-alsa pulsemixer python; then
+        libx11 libxcb wayland libxkbcommon alsa-plugins alsa-utils pipewire-alsa pulsemixer python \
+        uv nss libxcomposite libxdamage libxfixes libxtst libxrandr libxkbfile libxkbcommon-x11 \
+        xcb-util-cursor xcb-util-image xcb-util-keysyms xcb-util-wm; then
         log_error "Fallo al instalar dependencias de Rock Band 3 recompilado"
         return 1
     fi
@@ -104,15 +105,8 @@ read -r -d '' RB3_RECOMP_TOOL_TEMPLATE <<'TEMPLATE' || true
 #   revertir            vuelve a la version anterior
 #   preparar <version>  arma la carpeta del juego (vanilla o deluxe)
 #   version [version]   muestra o cambia la version que se abre al arrancar
-#   resolucion [valor]  muestra o cambia la resolucion: 720p, 1440p o 4k
-#   suavizado [valor]   muestra o cambia el suavizado de bordes: ninguno, fxaa o fxaa-alto
-#   fsr [si|no]         muestra o cambia el escalado FSR 1.0 (si el programa lo incluye)
-#   idioma [valor]      muestra o cambia el idioma del juego: ingles, espanol, frances,
-#                       aleman o italiano
-#   jugadores           menu de jugadores y perfiles
-#   midi               menu de bateria y teclado MIDI
-#   microfonos          menu de microfonos
-#   opciones            menu de volumen y teclado de la PC
+#   launcher            abre el launcher (graficos, jugadores, DLC, MIDI, microfonos);
+#                       termina con 10 si se eligio Jugar
 #   jugar <version>     abre el juego
 #   listo <version>     termina con 0 si esa version se puede jugar
 #   esperar             pantalla que muestra lo que falta hasta que se pueda jugar
@@ -123,12 +117,13 @@ DATOS="${RB3_RECOMP_DATA:-__RB3_RECOMP_DATA__}"
 VERSION_INICIAL="__RB3_RECOMP_VERSION__"
 # Segundos sin cambios para dar por terminada una copia.
 REPOSO="${RB3_RECOMP_REPOSO:-20}"
-AJUSTES="${RB3_RECOMP_AJUSTES:-/usr/local/bin/rb3-recomp-ajustes}"
 BANDERA_MENU="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/rb3-recomp-menu"
 
 APP="$DATOS/app"
 ANTERIOR="$DATOS/app.anterior"
 ENTRANTE="$DATOS/app.entrante"
+# Copia local del launcher, con enlaces a los datos del kiosko.
+LANZADOR="$DATOS/lanzador"
 
 aviso() { echo "rb3-recomp: $*" >&2; }
 
@@ -330,73 +325,54 @@ preparar() {
     echo "$huella" > "$destino.firma"
 }
 
-# --- Version elegida ---------------------------------------------------------
+# --- Launcher y version elegida ----------------------------------------------
 
+# Copia el launcher que llego al share y deja su carpeta lista. Falla si no hay ninguno.
+preparar_lanzador() {
+    if [[ -f "$COMPARTIDA/launcher/launcher_kiosko.py" ]]; then
+        mkdir -p "$LANZADOR"
+        cp -r "$COMPARTIDA/launcher/." "$LANZADOR/" || return 1
+    fi
+    [[ -f "$LANZADOR/launcher_kiosko.py" ]] || return 1
+    python3 "$LANZADOR/launcher_kiosko.py" preparar "$DATOS" "$COMPARTIDA" "$VERSION_INICIAL"
+}
+
+# El launcher guarda la version; $DATOS/version es la de un kiosko que aun no lo tiene.
 version_elegida() {
-    local version
-    version="$(cat "$DATOS/version" 2>/dev/null || true)"
+    local version=""
+    if [[ -f "$LANZADOR/launcher.json" ]]; then
+        version="$(python3 "$LANZADOR/launcher_kiosko.py" version 2>/dev/null || true)"
+    fi
+    [[ -n "$version" ]] || version="$(cat "$DATOS/version" 2>/dev/null || true)"
     case "$version" in
         vanilla|deluxe) echo "$version" ;;
         *) echo "$VERSION_INICIAL" ;;
     esac
 }
 
-# --- Video e idioma ----------------------------------------------------------
-
-# Imprime las opciones de ReXGlue para un ajuste y su valor; falla si no existe.
-opciones_de_video() {
-    case "$1:$2" in
-        # El juego se dibuja a 720p por un numero entero: no hay 1080p exacto.
-        resolucion:720p) printf '%s\n' --gpu.resolution_scale_x=1 --gpu.resolution_scale_y=1 ;;
-        resolucion:1440p) printf '%s\n' --gpu.resolution_scale_x=2 --gpu.resolution_scale_y=2 ;;
-        resolucion:4k) printf '%s\n' --gpu.resolution_scale_x=3 --gpu.resolution_scale_y=3 ;;
-        suavizado:ninguno) echo --gpu.xenos.swap_post_effect=none ;;
-        suavizado:fxaa) echo --gpu.xenos.swap_post_effect=fxaa ;;
-        suavizado:fxaa-alto) echo --gpu.xenos.swap_post_effect=fxaa_extreme ;;
-        fsr:si) echo --gpu.xenos.present_fsr=true ;;
-        fsr:no) echo --gpu.xenos.present_fsr=false ;;
-        # El numero es el identificador de idioma de la consola (XLanguage).
-        idioma:ingles) echo --kernel.user_language=1 ;;
-        idioma:aleman) echo --kernel.user_language=3 ;;
-        idioma:frances) echo --kernel.user_language=4 ;;
-        idioma:espanol) echo --kernel.user_language=5 ;;
-        idioma:italiano) echo --kernel.user_language=6 ;;
-        *) return 1 ;;
-    esac
+elegir_version() {
+    validar_version "$1" || return
+    echo "$1" > "$DATOS/version"
+    if [[ -f "$LANZADOR/launcher.json" ]]; then
+        python3 "$LANZADOR/launcher_kiosko.py" version "$1" >/dev/null
+    fi
 }
 
-# Valor elegido de un ajuste. Vacio si no se eligio: entonces decide rb3.toml.
-video_elegido() {
-    local valor
-    valor="$(cat "$DATOS/$1" 2>/dev/null || true)"
-    if opciones_de_video "$1" "$valor" >/dev/null; then echo "$valor"; fi
-}
-
-# FSR depende de como se compilo el programa activo.
-admite_fsr() {
-    grep -q present_fsr "$APP/librexgpu-xenos-vulkan.so" 2>/dev/null
-}
-
-ajustar_video() {
-    local ajuste="$1" valor
-    if [[ "$ajuste" == "fsr" ]] && ! admite_fsr; then
-        aviso "el programa activo no incluye FSR; hace falta actualizar el programa"
+launcher() {
+    local version
+    if ! preparar_lanzador; then
+        aviso "no esta el launcher; mandalo desde tu PC con: uv run kiosko.py enviar programa"
         return 1
     fi
-    if [[ $# -gt 1 ]]; then
-        if ! opciones_de_video "$ajuste" "$2" >/dev/null; then
-            aviso "valor invalido para $ajuste: '$2'"
-            return 2
-        fi
-        echo "$2" > "$DATOS/$ajuste"
-    fi
-    valor="$(video_elegido "$ajuste")"
-    echo "${valor:-sin elegir (segun rb3.toml)}"
-}
-
-# Menus de jugadores, MIDI, microfonos y volumen. Con "argumentos", imprime lo elegido.
-ajustes() {
-    RB3_RECOMP_DATA="$DATOS" "$AJUSTES" "$1"
+    # El launcher comprueba los archivos ya armados y saca de ellos el arte.
+    for version in vanilla deluxe; do
+        if [[ -z "$(faltantes "$version")" ]]; then "$0" preparar "$version" || true; fi
+    done
+    echo "Abriendo el launcher. La primera vez descarga lo que necesita y requiere internet."
+    cd "$LANZADOR"
+    # Sin la decoracion de Qt: en Cage la ventana no se mueve ni se cierra con botones.
+    RB3_LAUNCHER_KIOSKO=1 QT_WAYLAND_DISABLE_WINDOWDECORATION=1 UV_PYTHON_PREFERENCE=only-system \
+        uv run --script launcher_visual.py
 }
 
 estado() {
@@ -409,13 +385,10 @@ estado() {
     fi
     if [[ -d "$ANTERIOR" ]]; then echo "Version anterior:  disponible"; else echo "Version anterior:  no hay"; fi
     echo "Al arrancar abre:  $(version_elegida)"
-    echo "Resolucion:        $(ajustar_video resolucion)"
-    echo "Suavizado:         $(ajustar_video suavizado)"
-    echo "Idioma del juego:  $(ajustar_video idioma)"
-    if admite_fsr; then
-        echo "FSR:               $(ajustar_video fsr)"
+    if [[ -f "$COMPARTIDA/launcher/launcher_kiosko.py" || -f "$LANZADOR/launcher_kiosko.py" ]]; then
+        echo "Launcher:          disponible"
     else
-        echo "FSR:               hace falta actualizar el programa"
+        echo "Launcher:          falta (uv run kiosko.py enviar programa)"
     fi
 
     for version in vanilla deluxe; do
@@ -469,7 +442,7 @@ esperar() {
 }
 
 jugar() {
-    local version="$1" falta user titulo ajuste valor personales
+    local version="$1" falta user titulo personales
     local -a args
     validar_version "$version" || return
 
@@ -500,16 +473,10 @@ jugar() {
         "--ui.title=$titulo"
         "--ui.fullscreen=true"
     )
-    for ajuste in resolucion suavizado fsr idioma; do
-        # Lo elegido se conserva aunque se revierta a un programa sin FSR.
-        if [[ "$ajuste" == "fsr" ]] && ! admite_fsr; then continue; fi
-        valor="$(video_elegido "$ajuste")"
-        if [[ -n "$valor" ]]; then
-            mapfile -t -O "${#args[@]}" args < <(opciones_de_video "$ajuste" "$valor")
-        fi
-    done
     # Un problema con los ajustes personales no debe impedir jugar.
-    if ! personales="$(ajustes argumentos)"; then
+    if ! preparar_lanzador; then
+        aviso "sin launcher: el juego abre con los ajustes de rb3.toml"
+    elif ! personales="$(python3 "$LANZADOR/launcher_kiosko.py" argumentos)"; then
         aviso "no se pudieron leer los ajustes personales; el juego abre sin ellos"
     elif [[ -n "$personales" ]]; then
         mapfile -t -O "${#args[@]}" args <<< "$personales"
@@ -550,6 +517,7 @@ case "$orden" in
     revertir) revertir ;;
     preparar) preparar "${1:-}" ;;
     esperar) esperar ;;
+    launcher) launcher ;;
     listo)
         validar_version "${1:-}"
         [[ -z "$(faltantes "$1")" ]]
@@ -557,15 +525,12 @@ case "$orden" in
     jugar) jugar "${1:-}" "${@:2}" ;;
     version)
         if [[ $# -gt 0 ]]; then
-            validar_version "$1"
-            echo "$1" > "$DATOS/version"
+            elegir_version "$1"
         fi
         version_elegida
         ;;
-    resolucion|suavizado|fsr|idioma) ajustar_video "$orden" "$@" ;;
-    jugadores|midi|microfonos|opciones) ajustes "$orden" ;;
     *)
-        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | resolucion [720p|1440p|4k] | suavizado [ninguno|fxaa|fxaa-alto] | fsr [si|no] | idioma [ingles|espanol|frances|aleman|italiano] | jugadores | midi | microfonos | opciones | listo <version> | jugar <version> | esperar" >&2
+        echo "Uso: rb3-recomp estado | activar [--forzar] | revertir | preparar <version> | version [version] | launcher | listo <version> | jugar <version> | esperar" >&2
         exit 2
         ;;
 esac
@@ -583,82 +548,23 @@ fi
 exec /usr/local/bin/rb3-recomp activar --forzar
 TEMPLATE
 
-# Submenus de ajustes del menu de mantenimiento.
-read -r -d '' RB3_RECOMP_MENU_AJUSTES <<'TEMPLATE' || true
-# Uso: elegir_video <ajuste> <titulo> <nota> <valor> <etiqueta> [<valor> <etiqueta>...]
-elegir_video() {
-    local ajuste="$1" titulo="$2" nota="$3" eleccion i ahora
-    local -a valores=() etiquetas=()
-    shift 3
-    while [[ $# -gt 0 ]]; do
-        valores+=("$1")
-        etiquetas+=("$2")
-        shift 2
-    done
-
+# Abre el launcher desde el menu. Con "Jugar" (codigo 10) se sale del menu y el wrapper abre
+# el juego.
+read -r -d '' RB3_RECOMP_MENU_LAUNCHER <<'TEMPLATE' || true
+abrir_launcher() {
+    local codigo=0
     clear
-    echo "$titulo"
-    # Si el ajuste no esta disponible, rb3-recomp explica el motivo.
-    if ! ahora="$(/usr/local/bin/rb3-recomp "$ajuste")"; then
-        pause_menu
-        return 0
-    fi
-    echo "Ahora: $ahora"
-    echo ""
-    for i in "${!valores[@]}"; do echo "$((i + 1))) ${etiquetas[$i]}"; done
-    echo ""
-    echo "$nota"
-    echo ""
-    read -r -p "Seleccione una opcion (Enter para no cambiar): " eleccion
-    [[ -n "$eleccion" ]] || return 0
-
-    if [[ "$eleccion" =~ ^[1-9]$ ]] && (( eleccion <= ${#valores[@]} )); then
-        echo "Elegido: $(/usr/local/bin/rb3-recomp "$ajuste" "${valores[$((eleccion - 1))]}")"
-        echo "Se aplica al volver al juego, en Vanilla y en Deluxe."
-    else
-        echo "Opcion invalida; no se cambio nada."
-    fi
-    pause_menu
-}
-
-abrir_ajustes() {
-    /usr/local/bin/rb3-recomp "$1" || pause_menu
+    /usr/local/bin/rb3-recomp launcher || codigo=$?
+    if (( codigo == 10 )); then exit 0; fi
+    if (( codigo != 0 )); then pause_menu; fi
 }
 TEMPLATE
 
 RB3_RECOMP_MENU_TEMPLATE="$(kiosk_menu_script "Rock Band 3" "Volver al juego" "Activar la version copiada en nuevo/" /usr/local/bin/update-rb3-recomp \
-    --setup "$RB3_RECOMP_MENU_AJUSTES" \
+    --setup "$RB3_RECOMP_MENU_LAUNCHER" \
     --ip-extra '    echo "Carpeta por red: \\\\$(show_hostname)\RB3-Recomp"' \
-    --extra-label "Jugar Rock Band 3 (Vanilla)" \
-    --extra-code '            /usr/local/bin/rb3-recomp version vanilla >/dev/null
-            exit 0' \
-    --extra-label "Jugar Rock Band 3 Deluxe" \
-    --extra-code '            /usr/local/bin/rb3-recomp version deluxe >/dev/null
-            exit 0' \
-    --extra-label "Cambiar resolucion" \
-    --extra-code '            elegir_video resolucion "Resolucion del juego" \
-                "Mas resolucion pide mas tarjeta de video. Si el juego va lento, regresa a 720p." \
-                720p "720p (original)" 1440p "1440p" 4k "4K (muy exigente)"' \
-    --extra-label "Cambiar suavizado de bordes" \
-    --extra-code '            elegir_video suavizado "Suavizado de bordes" \
-                "FXAA suaviza los bordes; el alto lo hace con mas calidad." \
-                ninguno "Ninguno" fxaa "FXAA" fxaa-alto "FXAA alto"' \
-    --extra-label "Cambiar FSR (escalado de imagen)" \
-    --extra-code '            elegir_video fsr "FSR 1.0" \
-                "Mejora la imagen al agrandarla a la pantalla. Si el juego ya se dibuja mas grande que la pantalla, no hace nada." \
-                no "No (por defecto)" si "Si"' \
-    --extra-label "Cambiar idioma del juego" \
-    --extra-code '            elegir_video idioma "Idioma del juego" \
-                "Cambia los textos del juego. Este menu sigue en espanol." \
-                espanol "Espanol" ingles "Ingles" frances "Frances" aleman "Aleman" italiano "Italiano"' \
-    --extra-label "Jugadores y perfiles" \
-    --extra-code '            abrir_ajustes jugadores' \
-    --extra-label "Instrumentos MIDI" \
-    --extra-code '            abrir_ajustes midi' \
-    --extra-label "Microfonos" \
-    --extra-code '            abrir_ajustes microfonos' \
-    --extra-label "Volumen del juego y teclado de la PC" \
-    --extra-code '            abrir_ajustes opciones' \
+    --extra-label "Abrir el launcher (version, graficos, jugadores, DLC, MIDI, microfonos)" \
+    --extra-code '            abrir_launcher' \
     --extra-label "Ver que esta listo y que falta" \
     --extra-code '            clear
             /usr/local/bin/rb3-recomp estado || true
@@ -762,15 +668,9 @@ install_rb3_recomp_template() {
 }
 
 install_rb3_recomp_scripts() {
-    local ajustes="$RB3_RECOMP_LIB_DIR/rb3_recomp_ajustes.py"
-
     log "Instalando rb3-recomp, menu de mantenimiento y wrapper /usr/local/bin/run-rb3-recomp.sh"
 
     install_rb3_recomp_template "$RB3_RECOMP_TOOL_TEMPLATE" /mnt/usr/local/bin/rb3-recomp || return 1
-    if ! install -m 755 "$ajustes" /mnt/usr/local/bin/rb3-recomp-ajustes; then
-        log_error "No se pudo instalar $ajustes"
-        return 1
-    fi
     install_rb3_recomp_template "$RB3_RECOMP_UPDATE_TEMPLATE" /mnt/usr/local/bin/update-rb3-recomp || return 1
     install_rb3_recomp_template "$RB3_RECOMP_MENU_TEMPLATE" /mnt/usr/local/bin/kiosk-menu.sh || return 1
     install_rb3_recomp_template "$RB3_RECOMP_WRAPPER_TEMPLATE" /mnt/usr/local/bin/run-rb3-recomp.sh
